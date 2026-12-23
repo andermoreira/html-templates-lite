@@ -90,10 +90,16 @@ function wp_get_post_terms( $id, $taxonomy_name, $args ) {
 	return array();
 }
 function wp_insert_post( $post, $wp_error ) {
-	return 13;
+	return $GLOBALS['htl_test_insert_error'] ?? 13;
 }
 function is_wp_error( $value ) {
-	return false;
+	return isset( $GLOBALS['htl_test_insert_error'] ) && $GLOBALS['htl_test_insert_error'] === $value;
+}
+function esc_html__( $text, $domain ) {
+	return esc_html( $text );
+}
+function wp_die( $message ) {
+	throw new RuntimeException( esc_html( $message ) );
 }
 function get_edit_post_link( $id, $context ) {
 	return 'edit';

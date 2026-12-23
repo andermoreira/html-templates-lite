@@ -1,4 +1,4 @@
-# Kit de teste manual — HTML Templates Lite 0.7.0
+# Kit de teste manual — HTML Templates Lite 0.8.0
 
 Um conjunto de 4 templates + assets reais para validar o plugin de ponta a ponta, cobrindo os recursos atuais: `{{include}}`, `{{assets_url}}` por template, `{{menu}}`, tags de post, `{{meta:chave}}`, `{{loop}}` com paginação, `{{pagination}}`, arquivos, busca, regras de exibição, comentários, revisões, preview, duplicação, e a UI do editor (tags clicáveis, pickers de include/menu, helper de loop).
 
@@ -136,6 +136,16 @@ wp-content/uploads/htl-templates/
 - [ ] **Salvar como cópia** cria "…(cópia)" como rascunho com o mesmo HTML/CSS.
 - [ ] Edite o Kit Header duas vezes e veja o histórico em **Revisões** — o HTML/CSS é versionado.
 - [ ] **Ferramentas → Templates HTML Lite** lista os posts com template e qual template cada um usa.
+
+### Verificações da versão 0.8.0
+
+- [ ] Abra o Kit Post e confirme os vínculos do Kit Header e do Kit Footer em **Usado por**.
+- [ ] Em um rascunho, teste a busca nas duas abas e cancele uma substituição em lote. Confira se o código permanece igual.
+- [ ] Altere o código do rascunho, aguarde o aviso de cópia local e recarregue. Recupere a edição e confira o título, o HTML e o CSS antes de salvar.
+- [ ] Compare uma revisão anterior e restaure o código no editor. Verifique que a versão publicada só muda após salvar.
+- [ ] Exporte o Kit Post com dependências e importe o pacote em um ambiente de teste. Confira os novos rascunhos e os slugs das inclusões.
+- [ ] Coloque uma regra por categoria acima da regra geral. Confira o modo automático e a exceção **Sempre usar o tema** em um post de teste.
+- [ ] Abra **Diagnóstico** depois de despublicar o Kit Header. Publique novamente e recarregue para conferir se o aviso desaparece.
 
 ### Casos negativos (inspect → view-source)
 

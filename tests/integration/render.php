@@ -221,9 +221,19 @@ $rules_for_test = array(
 );
 $settings       = new HTL_Settings();
 update_option( HTL_Settings::RULES_KEY, $settings->sanitize_rules( $rules_for_test ) );
+$category_loads   = 0;
+$count_categories = static function ( $categories ) use ( &$category_loads ) {
+	++$category_loads;
+	return $categories;
+};
+add_filter( 'get_categories_taxonomy', $count_categories );
 ob_start();
 $settings->render_page();
 $settings_markup = ob_get_clean();
+remove_filter( 'get_categories_taxonomy', $count_categories );
+if ( 1 !== $category_loads || 3 !== substr_count( $settings_markup, 'value="uncategorized"' ) ) {
+	WP_CLI::error( 'Expected one category lookup for every rule and the row prototype together. Actual: ' . $category_loads );
+}
 if ( false === strpos( $settings_markup, 'htl-rule-up' ) || false === strpos( $settings_markup, 'htl-rule-handle' ) ) {
 	WP_CLI::error( 'Missing rule ordering controls.' );
 }

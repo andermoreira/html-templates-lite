@@ -32,6 +32,20 @@ final class MetaboxTest extends TestCase {
 		self::assertSame( 0, (int) get_post_meta( 7, HTL_Metabox::META_TEMPLATE_ID, true ) );
 	}
 
+	public function test_copy_failure_keeps_internal_errors_out_of_the_response(): void {
+		$_REQUEST['template_id']            = 12;
+		$GLOBALS['htl_test_post_types'][12] = HTL_Post_Type::SLUG;
+		$GLOBALS['htl_test_posts'][12]      = new WP_Post( 12 );
+		$GLOBALS['htl_test_insert_error']   = new class() {
+			public function get_error_message() {
+				return 'Internal storage details';
+			}
+		};
+		$this->expectException( RuntimeException::class );
+		$this->expectExceptionMessage( 'Could not create the template copy.' );
+		( new HTL_Metabox() )->handle_duplicate();
+	}
+
 	public function test_copy_preserves_backslashes(): void {
 		$meta                               = array(
 			HTL_Metabox::META_HTML => '<input pattern="\d+">',

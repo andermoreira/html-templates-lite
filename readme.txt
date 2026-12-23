@@ -2,9 +2,9 @@
 Contributors: andermoreira
 Tags: template, html, css, no-theme, lightweight
 Requires at least: 6.4
-Tested up to: 6.8
+Tested up to: 7.2
 Requires PHP: 7.4
-Stable tag: 0.7.0
+Stable tag: 0.8.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -144,11 +144,12 @@ Reabra o template no mesmo navegador, site e conta, ou use Adicionar novo para u
 * `paged="true"` só faz sentido quando o loop lista o mesmo conteúdo do contexto atual (template de arquivo). Num loop com filtros próprios (ex.: `category="destaques"` numa página de categoria), a paginação da URL não corresponde ao que ele exibe.
 * Cada `{{loop}}` tem teto de 50 posts por página (proteção de servidor). Alguns atributos de consulta avançados (taxonomias customizadas) ficam disponíveis só via o filtro `htl_loop_query_args`.
 * `{{meta:chave}}` não expõe campos protegidos (`is_protected_meta`, incluindo todo prefixo `_`) nem valores complexos (arrays), e a saída é sempre escapada (`esc_html`; `esc_url` na variante `{{meta_url:chave}}`). Meta de post protegido por senha nunca sai — nem dentro de `{{loop}}`. A resolução roda só no HTML autoriado do template: um post cujo conteúdo contenha o literal `{{meta:x}}` não injeta resolução.
-* Assets do template são enviados por FTP/gerenciador de arquivos — o plugin não faz upload, pra não criar superfície de ataque.
+* Envie os assets do template por FTP ou pelo gerenciador de arquivos. O importador de pacotes lê o JSON temporário sem guardá-lo na biblioteca de mídia.
 
 == Changelog ==
 
-= Não lançado =
+= 0.8.0 =
+* A tela de ajustes reutiliza a lista de categorias e tipos de conteúdo em todas as regras. Falhas de duplicação exibem uma mensagem genérica.
 * Recuperação local de título, HTML e CSS após recarregar ou fechar a página, com confirmação antes de aplicar a cópia.
 * Busca e substituição de texto em HTML ou CSS com Ctrl + F ou ⌘ + F, contagem, navegação e confirmação para substituir tudo na aba ativa.
 * Painel de diagnóstico com inclusões quebradas, ciclos, vínculos indisponíveis e templates sem referências encontradas.

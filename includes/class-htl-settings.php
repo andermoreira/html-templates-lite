@@ -226,7 +226,10 @@ class HTL_Settings {
 				continue;
 			}
 
-			$types[ $post_type->name ] = $post_type->label;
+			$types[ $post_type->name ] = array(
+				'label'      => $post_type->label,
+				'categories' => is_object_in_taxonomy( $post_type->name, 'category' ),
+			);
 		}
 
 		return $types;
@@ -237,12 +240,11 @@ class HTL_Settings {
 	 * a linha é o molde clonado pelo JS (assets/settings.js substitui o
 	 * placeholder pelo próximo índice livre).
 	 */
-	private function rule_row_fields( $index, $rule, $templates ) {
+	private function rule_row_fields( $index, $rule, $templates, $types, $categories ) {
 		$post_type   = isset( $rule['post_type'] ) ? $rule['post_type'] : '';
 		$category    = isset( $rule['category'] ) ? $rule['category'] : '';
 		$template_id = isset( $rule['template_id'] ) ? (int) $rule['template_id'] : 0;
 
-		$categories = get_categories( array( 'hide_empty' => false ) );
 		ob_start();
 		?>
 		<td class="htl-rule-order">
@@ -254,19 +256,19 @@ class HTL_Settings {
 		<td>
 			<select name="<?php echo esc_attr( self::RULES_KEY ); ?>[<?php echo esc_attr( $index ); ?>][post_type]">
 				<option value=""><?php esc_html_e( '— Choose —', 'html-templates-lite' ); ?></option>
-				<?php foreach ( $this->get_rule_post_types() as $rule_pt => $rule_pt_label ) : ?>
-					<option value="<?php echo esc_attr( $rule_pt ); ?>" data-categories="<?php echo is_object_in_taxonomy( $rule_pt, 'category' ) ? '1' : '0'; ?>" <?php selected( $post_type, $rule_pt ); ?>><?php echo esc_html( $rule_pt_label ); ?></option>
+				<?php foreach ( $types as $rule_pt => $details ) : ?>
+					<option value="<?php echo esc_attr( $rule_pt ); ?>" data-categories="<?php echo $details['categories'] ? '1' : '0'; ?>" <?php selected( $post_type, $rule_pt ); ?>><?php echo esc_html( $details['label'] ); ?></option>
 				<?php endforeach; ?>
 			</select>
 		</td>
 		<td>
 			<select name="<?php echo esc_attr( self::RULES_KEY ); ?>[<?php echo esc_attr( $index ); ?>][category]">
 				<option value=""><?php esc_html_e( '— All —', 'html-templates-lite' ); ?></option>
-				<?php if ( '' !== $category && ! in_array( $category, wp_list_pluck( $categories, 'slug' ), true ) ) : ?>
+				<?php if ( '' !== $category && ! isset( $categories[ $category ] ) ) : ?>
 					<option value="<?php echo esc_attr( $category ); ?>" selected data-missing="1"><?php echo esc_html( $category ); ?></option>
 				<?php endif; ?>
-				<?php foreach ( $categories as $rule_cat ) : ?>
-					<option value="<?php echo esc_attr( $rule_cat->slug ); ?>" <?php selected( $category, $rule_cat->slug ); ?>><?php echo esc_html( $rule_cat->name ); ?></option>
+				<?php foreach ( $categories as $slug => $name ) : ?>
+					<option value="<?php echo esc_attr( $slug ); ?>" <?php selected( $category, $slug ); ?>><?php echo esc_html( $name ); ?></option>
 				<?php endforeach; ?>
 			</select>
 		</td>
@@ -294,7 +296,10 @@ class HTL_Settings {
 			$rules = array();
 		}
 
-		$templates = get_posts(
+		// Reuse the same choices for saved rows and the client-side row template.
+		$types      = $this->get_rule_post_types();
+		$categories = wp_list_pluck( get_categories( array( 'hide_empty' => false ) ), 'name', 'slug' );
+		$templates  = get_posts(
 			array(
 				'post_type'      => HTL_Post_Type::SLUG,
 				'post_status'    => 'publish',
@@ -369,7 +374,7 @@ class HTL_Settings {
 					</thead>
 					<tbody>
 						<?php foreach ( $rules as $rule_index => $rule ) : ?>
-							<tr><?php echo $this->rule_row_fields( $rule_index, $rule, $templates ); // phpcs:ignore WordPress.Security.EscapeOutput -- campos escapados dentro do método. ?></tr>
+							<tr><?php echo $this->rule_row_fields( $rule_index, $rule, $templates, $types, $categories ); // phpcs:ignore WordPress.Security.EscapeOutput -- campos escapados dentro do método. ?></tr>
 						<?php endforeach; ?>
 					</tbody>
 				</table>
@@ -381,7 +386,7 @@ class HTL_Settings {
 				</p>
 
 				<script type="text/template" id="htl-rule-row-template">
-					<tr><?php echo $this->rule_row_fields( '__IDX__', array(), $templates ); // phpcs:ignore WordPress.Security.EscapeOutput -- campos escapados dentro do método. ?></tr>
+					<tr><?php echo $this->rule_row_fields( '__IDX__', array(), $templates, $types, $categories ); // phpcs:ignore WordPress.Security.EscapeOutput -- campos escapados dentro do método. ?></tr>
 				</script>
 
 				<?php submit_button(); ?>

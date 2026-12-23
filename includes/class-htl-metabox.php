@@ -988,7 +988,7 @@ HTML;
 		);
 
 		if ( is_wp_error( $new_id ) ) {
-			wp_die( esc_html( $new_id->get_error_message() ) );
+			wp_die( esc_html__( 'Could not create the template copy.', 'html-templates-lite' ) );
 		}
 
 		// Copia o HTML/CSS direto do original — quem chegou até aqui já

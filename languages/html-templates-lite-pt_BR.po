@@ -4,7 +4,7 @@
 #
 msgid ""
 msgstr ""
-"Project-Id-Version: HTML Templates Lite 0.7.0\n"
+"Project-Id-Version: HTML Templates Lite 0.8.0\n"
 "Report-Msgid-Bugs-To: https://github.com/andermoreira/html-templates-lite/issues\n"
 "POT-Creation-Date: 2026-09-05 00:00-0300\n"
 "MIME-Version: 1.0\n"
@@ -934,3 +934,7 @@ msgstr "Recuperar cópia local"
 #: includes/class-htl-metabox.php
 msgid "Discard local copy"
 msgstr "Descartar cópia local"
+
+#: includes/class-htl-metabox.php
+msgid "Could not create the template copy."
+msgstr "Não foi possível criar a cópia do template."

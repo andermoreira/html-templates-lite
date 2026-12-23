@@ -4,14 +4,14 @@
 
 ![WordPress](https://img.shields.io/badge/WordPress-6.4%2B-21759B?style=flat-square&logo=wordpress)
 ![PHP](https://img.shields.io/badge/PHP-7.4%2B-777BB4?style=flat-square&logo=php&logoColor=white)
-![Versão](https://img.shields.io/badge/vers%C3%A3o-0.7.0-blue?style=flat-square)
+![Versão](https://img.shields.io/badge/vers%C3%A3o-0.8.0-blue?style=flat-square)
 ![Licença](https://img.shields.io/badge/licen%C3%A7a-GPL--2.0%2B-green?style=flat-square)
 
 ## O que é
 
 A maioria dos construtores visuais (Elementor, Divi, Bricks, Oxygen) resolve "fugir do tema" trazendo de volta um editor visual inteiro. Este plugin faz só a parte de infraestrutura — desligar o tema para uma URL específica e servir HTML/CSS puro — reaproveitando o que o WordPress já traz pronto: `wp_head`, `wp_body_open`, `wp_footer`, o sistema de revisões e o editor de código nativo (CodeMirror). É para quem sabe escrever HTML e CSS e quer controle total do markup, sem carregar uma biblioteca de widgets.
 
-O resto do site continua normal, com o tema de sempre. Se um template for excluído ou despublicado, as páginas que o usavam voltam automaticamente ao tema.
+O resto do site continua normal, com o tema de sempre. Se o template escolhido manualmente ficar indisponível, o plugin verifica as regras de exibição. Sem uma regra aplicável com template publicado, a página volta ao tema.
 
 ## Recursos
 
@@ -280,7 +280,7 @@ O plugin imprime o HTML e o CSS do template sem `esc_html`/`wp_kses` na exibiç�
 - `paged="true"` só faz sentido quando o loop lista o mesmo conteúdo do contexto atual (template de arquivo); num loop com filtros próprios, a paginação da URL não corresponde ao que ele exibe.
 - Cada `{{loop}}` tem teto de 50 posts por página (proteção de servidor). Atributos de consulta avançados (taxonomias customizadas) ficam disponíveis via o filtro `htl_loop_query_args`.
 - `{{meta:chave}}` não expõe campos protegidos (`is_protected_meta`, incluindo todo prefixo `_`) nem valores complexos (arrays), e a saída é sempre escapada (`esc_html`; `esc_url` na variante `{{meta_url:chave}}`). Meta de post com senha nunca sai — nem dentro de `{{loop}}`. A resolução roda só no HTML autoriado do template: post content contendo o literal `{{meta:x}}` não injeta resolução.
-- Assets são enviados por FTP/gerenciador de arquivos — o plugin não faz upload, para não criar superfície de ataque. Se o slug do template mudar, a pasta muda junto (mova os arquivos).
+- Envie os assets por FTP ou pelo gerenciador de arquivos. A importação em lote lê apenas o pacote JSON temporário. Se o slug do template mudar, a pasta muda junto (mova os arquivos).
 
 ## Testes e distribuição
 
