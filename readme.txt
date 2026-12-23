@@ -128,6 +128,9 @@ Em Templates HTML → Ajustes, abra “Posts e páginas por regra” e escolha o
 
 No editor do post, “Automático” mostra a regra aplicável aos dados salvos e mantém o comportamento da antiga opção “Nenhum”. Escolha um template para substituir a regra ou “Sempre usar o tema” para ignorar todas as regras nesse post.
 
+= Como transferir templates com cabeçalhos e rodapés? =
+Em Todos os templates, selecione os templates e use a ação em massa "Exportar JSON com dependências". No destino, abra "Importar pacote de templates" e importe o pacote confiável como rascunhos. Revise o código e publique as dependências primeiro. Cada pacote aceita até 100 templates e 2 MiB. Mídia, categorias, regras e vínculos ficam de fora.
+
 == Limitações conhecidas ==
 
 * `{{loop}}` aninhado (um loop dentro de outro) não é suportado — o bloco interno é tratado como texto e o resultado sai quebrado. Use um loop por template, ou componha trechos com `{{include}}`.
@@ -140,6 +143,7 @@ No editor do post, “Automático” mostra a regra aplicável aos dados salvos 
 == Changelog ==
 
 = Não lançado =
+* Transferência em lote por JSON com dependências, novos rascunhos e ajuste das inclusões quando um slug já existe.
 * Prioridade das regras por arraste ou setas, avisos de conflito e opção de ignorar regras por post.
 * Oito modelos iniciais editáveis, prévia de arquivo genérico e tag `{{home_url}}` para links à página inicial.
 * A coluna Usado por mostra vínculos manuais, inclusões, arquivos e regras. O painel pede confirmação ao enviar templates referenciados para a lixeira.

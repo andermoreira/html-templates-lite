@@ -738,3 +738,35 @@ msgstr "Regra movida para a posição %d."
 #: includes/class-htl-settings.php
 msgid "Priority"
 msgstr "Prioridade"
+
+#: includes/class-htl-bundle.php
+msgid "Export JSON with dependencies"
+msgstr "Exportar JSON com dependências"
+
+#: includes/class-htl-bundle.php
+msgid "Invalid or incomplete bundle. Check the format, template slugs and included templates."
+msgstr "Pacote inválido ou incompleto. Confira o formato, os slugs e os templates incluídos."
+
+#: includes/class-htl-bundle.php
+msgid "Choose a smaller bundle. The limit is 100 templates and 2 MiB per file."
+msgstr "Escolha um pacote menor. O limite é de 100 templates e 2 MiB por arquivo."
+
+#: includes/class-htl-bundle.php
+msgid "Import template bundle"
+msgstr "Importar pacote de templates"
+
+#: includes/class-htl-bundle.php
+msgid "Use only trusted JSON bundles (up to 100 templates and 2 MiB). New drafts keep their dependencies. Review the code before publishing."
+msgstr "Use apenas pacotes JSON confiáveis (até 100 templates e 2 MiB). Os novos rascunhos mantêm as dependências. Revise o código antes de publicar."
+
+#: includes/class-htl-bundle.php
+msgid "JSON bundle"
+msgstr "Pacote JSON"
+
+#: includes/class-htl-bundle.php
+msgid "Import as drafts"
+msgstr "Importar como rascunhos"
+
+#: includes/class-htl-bundle.php
+msgid "Could not save the imported templates."
+msgstr "Não foi possível salvar os templates importados."

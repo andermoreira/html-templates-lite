@@ -70,6 +70,16 @@ Para incluir mudanças em andamento, abra **Importar e exportar JSON** no editor
 
 Para importar sem substituir um template, abra **Adicionar novo** e escolha um JSON confiável. A leitura ocorre no navegador e fecha a prévia ao vivo. Se escolher outro arquivo durante a leitura, só a última escolha será considerada. Revise o código e os shortcodes antes de reabrir a prévia ou salvar. A importação não publica o template.
 
+### Transferir vários templates com dependências
+
+1. Em **Templates HTML → Todos os templates**, selecione as linhas, escolha **Exportar JSON com dependências** nas ações em massa e clique em **Aplicar**.
+2. No destino, abra **Importar pacote de templates** no topo da lista, escolha o arquivo `htl-bundle.json` de uma fonte confiável e clique em **Importar como rascunhos**.
+3. Revise o código e publique primeiro as partes incluídas. Confira os vínculos e as regras do site de destino.
+
+O pacote inclui título, slug, HTML e CSS salvos. O plugin segue as tags `{{include:slug}}` e inclui cada dependência publicada uma vez. Se faltar uma parte ou ela estiver sem publicação, corrija a inclusão antes de exportar. O limite por pacote é de 100 templates, incluindo dependências, e 2 MiB. O servidor pode limitar o envio a um tamanho menor.
+
+A importação cria rascunhos novos a cada envio. Se um slug estiver ocupado, o plugin escolhe outro e atualiza as inclusões do pacote. Os arquivos de mídia, as pastas de assets, as categorias, as regras e os vínculos com posts precisam ser transferidos separadamente. Para um JSON individual, use o importador do editor.
+
 ### Editor do template
 
 Use as abas **HTML** e **CSS** para alternar entre os códigos. **Tela cheia** amplia o editor e mantém as ferramentas de inserção disponíveis. O aviso **Alterações não salvas** acompanha os dois campos e desaparece ao desfazer as alterações.

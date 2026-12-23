@@ -398,3 +398,80 @@ if ( false !== ( $denied['success'] ?? null ) ) {
 	WP_CLI::error( 'Author could preview another user’s template.' );
 }
 WP_CLI::success( 'Live preview, permissions and persistence verified.' );
+
+wp_set_current_user( $admin_id );
+$bulk_hook = 'bulk_actions-edit-' . HTL_Post_Type::SLUG;
+if ( ! isset( apply_filters( $bulk_hook, array() )['htl_export_bundle'] )
+	|| ! has_action( 'admin_post_htl_import_bundle' ) ) {
+	WP_CLI::error( 'Missing bundle transfer controls.' );
+}
+$root        = wp_insert_post(
+	array(
+		'post_type'   => HTL_Post_Type::SLUG,
+		'post_title'  => 'Bundle root',
+		'post_status' => 'publish',
+	)
+);
+$parent_slug = get_post_field( 'post_name', $parent_id );
+update_post_meta( $root, HTL_Metabox::META_HTML, '{{include:' . $parent_slug . '}}' );
+$transfer = new HTL_Bundle();
+$bundle   = $transfer->build( array( $root, $parent_id ) );
+if ( is_wp_error( $bundle ) || 3 !== count( $bundle['templates'] ) || 'html-templates-lite/bundle/1' !== $bundle['format'] ) {
+	WP_CLI::error( 'Expected nested dependencies without duplicates.' );
+}
+$json = wp_json_encode( $bundle );
+wp_set_current_user( $author_id );
+if ( ! is_wp_error( $transfer->build( array( $root ) ) ) || ! is_wp_error( $transfer->import_json( $json ) ) ) {
+	WP_CLI::error( 'Bundle transfer allowed without template permissions.' );
+}
+wp_set_current_user( $admin_id );
+$before = wp_count_posts( HTL_Post_Type::SLUG )->draft;
+$broken = $bundle;
+array_pop( $broken['templates'] );
+$duplicate                = $bundle;
+$duplicate['templates'][] = $bundle['templates'][0];
+foreach ( array( '{}', 'bad', wp_json_encode( $broken ), wp_json_encode( $duplicate ) ) as $bad ) {
+	if ( ! is_wp_error( $transfer->import_json( $bad ) ) || wp_count_posts( HTL_Post_Type::SLUG )->draft !== $before ) {
+		WP_CLI::error( 'Invalid bundle left drafts behind.' );
+	}
+}
+$fail_second = static function ( $is_empty, $post ) use ( $parent_slug ) {
+	return $is_empty || ( HTL_Post_Type::SLUG === $post['post_type'] && 0 === strpos( $post['post_name'], $parent_slug ) );
+};
+add_filter( 'wp_insert_post_empty_content', $fail_second, 10, 2 );
+$failed_import = $transfer->import_json( $json );
+remove_filter( 'wp_insert_post_empty_content', $fail_second );
+if ( ! is_wp_error( $failed_import ) || wp_count_posts( HTL_Post_Type::SLUG )->draft !== $before ) {
+	WP_CLI::error( 'Partial bundle not rolled back.' );
+}
+if ( ! is_wp_error( $transfer->import_json( str_repeat( ' ', 2 * MB_IN_BYTES ) . $json ) ) ) {
+	WP_CLI::error( 'Oversized import accepted.' );
+}
+$ids = $transfer->import_json( $json );
+if ( is_wp_error( $ids ) || 3 !== count( $ids ) || ! $matches_template() ) {
+	WP_CLI::error( 'Bundle import failed or modified a source.' );
+}
+foreach ( $ids as $import_id ) {
+	if ( 'draft' !== get_post_status( $import_id ) || HTL_Post_Type::SLUG !== get_post_type( $import_id ) ) {
+		WP_CLI::error( 'Imported template must be a draft.' );
+	}
+}
+$leaf      = $ids[ $slug ];
+$child_tag = '{{include:' . get_post_field( 'post_name', $leaf ) . '}}';
+if ( get_post_field( 'post_name', $leaf ) === $slug
+	|| get_post_meta( $leaf, HTL_Metabox::META_HTML, true ) !== $markup
+	|| get_post_meta( $leaf, HTL_Metabox::META_CSS, true ) !== $style
+	|| get_post_meta( $ids[ $parent_slug ], HTL_Metabox::META_HTML, true ) !== $child_tag . $child_tag
+	|| '{{include:' . get_post_field( 'post_name', $ids[ $parent_slug ] ) . '}}' !== get_post_meta( $ids['bundle-root'], HTL_Metabox::META_HTML, true ) ) {
+	WP_CLI::error( 'Bundle collision mapping or code preservation failed.' );
+}
+update_post_meta( $root, HTL_Metabox::META_HTML, '{{include:bundle-root}}' );
+$cycle = $transfer->build( array( $root ) );
+if ( is_wp_error( $cycle ) || 1 !== count( $cycle['templates'] ) ) {
+	WP_CLI::error( 'Cyclic dependency was not deduplicated.' );
+}
+update_post_meta( $root, HTL_Metabox::META_HTML, '{{include:missing-part}}' );
+if ( ! is_wp_error( $transfer->build( array( $root ) ) ) || ! is_wp_error( $transfer->build( array( $item_id ) ) ) ) {
+	WP_CLI::error( 'Incomplete or non-template export allowed.' );
+}
+WP_CLI::success( 'Bundle validation, dependencies, draft import and collisions verified.' );

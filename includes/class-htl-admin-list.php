@@ -87,13 +87,14 @@ class HTL_Admin_List {
 		if ( ! headers_sent() ) {
 			header( 'Content-Disposition: attachment; filename="htl-template-' . $id . '.json"' );
 		}
-		wp_send_json(
-			array(
-				'format' => 'html-templates-lite/1',
-				'title'  => $post->post_title,
-				'html'   => get_post_meta( $id, HTL_Metabox::META_HTML, true ),
-				'css'    => get_post_meta( $id, HTL_Metabox::META_CSS, true ),
-			)
+		wp_send_json( array_merge( array( 'format' => 'html-templates-lite/1' ), self::template_fields( $post ) ) );
+	}
+
+	public static function template_fields( $post ) {
+		return array(
+			'title' => $post->post_title,
+			'html'  => get_post_meta( $post->ID, HTL_Metabox::META_HTML, true ),
+			'css'   => get_post_meta( $post->ID, HTL_Metabox::META_CSS, true ),
 		);
 	}
 

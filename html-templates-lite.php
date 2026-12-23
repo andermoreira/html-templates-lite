@@ -42,6 +42,7 @@ require_once HTL_PLUGIN_DIR . 'includes/class-htl-post-type.php';
 require_once HTL_PLUGIN_DIR . 'includes/class-htl-metabox.php';
 require_once HTL_PLUGIN_DIR . 'includes/class-htl-renderer.php';
 require_once HTL_PLUGIN_DIR . 'includes/class-htl-admin-list.php';
+require_once HTL_PLUGIN_DIR . 'includes/class-htl-bundle.php';
 require_once HTL_PLUGIN_DIR . 'includes/class-htl-settings.php';
 
 /**
@@ -59,6 +60,7 @@ function htl_bootstrap() {
 	new HTL_Metabox();
 	new HTL_Renderer();
 	new HTL_Admin_List();
+	new HTL_Bundle();
 	new HTL_Settings();
 }
 add_action( 'plugins_loaded', 'htl_bootstrap' );
