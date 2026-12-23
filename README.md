@@ -105,11 +105,15 @@ Use as abas **HTML** e **CSS** para alternar entre os códigos. **Tela cheia** a
 
 | Atalho | Ação |
 |---|---|
+| `Ctrl + F` ou `⌘ + F` | Abre **Buscar e substituir** no campo de código e usa o texto selecionado em uma linha como busca. |
+| `Enter` ou `Shift + Enter` | No campo de busca, avança ou volta uma ocorrência. No campo de substituição, `Enter` substitui a ocorrência atual. |
 | `Ctrl + S` ou `⌘ + S` | Salva pelo WordPress com o foco no editor. Rascunhos continuam como rascunhos. |
 | `{{` | Mostra até cinco sugestões de tags no HTML. Continue digitando para filtrar. |
 | `↑` / `↓` e `Enter` | Seleciona e insere uma sugestão. |
-| `Esc` | Dispensa as sugestões ou sai da tela cheia. |
+| `Esc` | Dispensa as sugestões, fecha a busca ou sai da tela cheia, nessa ordem. |
 | `←` / `→` | Alterna entre HTML e CSS quando a aba está em foco. |
+
+**Buscar e substituir** pesquisa texto literal na aba ativa, diferenciando maiúsculas de minúsculas. A barra mostra a posição, o total e o trecho encontrado. Ao trocar de aba, a busca passa a usar o código da nova aba. Deixe o campo de substituição vazio para apagar a ocorrência. **Substituir tudo** pede confirmação e altera apenas a aba ativa. Revise o resultado antes de salvar.
 
 Ative **Prévia ao vivo** para ver o HTML e o CSS atuais sem salvar. Selecione o próprio template ou um dos 30 conteúdos publicados mais recentes dos tipos compatíveis, sem senha. Escolha **Computador** (1280 px), **Tablet** (768 px) ou **Celular** (390 px). A prévia fica ao lado do código em telas largas e abaixo dele quando falta espaço.
 

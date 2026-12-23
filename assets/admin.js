@@ -397,6 +397,143 @@
 		};
 	}
 
+	function initFind( getEditor ) {
+		var toggle = document.getElementById( 'htl-find-toggle' );
+		var bar = document.getElementById( 'htl-find-bar' );
+		var query = document.getElementById( 'htl-find' );
+		var replacement = document.getElementById( 'htl-replacement' );
+		var prev = document.getElementById( 'htl-find-prev' );
+		var next = document.getElementById( 'htl-find-next' );
+		var replace = document.getElementById( 'htl-replace' );
+		var all = document.getElementById( 'htl-replace-all' );
+		var matches = [];
+		var index = 0;
+		var source = '';
+
+		function show( select ) {
+			var start = matches[ index ];
+			var end = start + query.value.length;
+			var found = matches.length > 0;
+			document.getElementById( 'htl-find-count' ).textContent = ( found ? index + 1 : 0 ) + ' / ' + matches.length;
+			document.getElementById( 'htl-find-before' ).textContent = found ? source.slice( Math.max( 0, start - 35 ), start ) : '';
+			document.getElementById( 'htl-find-match' ).textContent = found ? query.value : '';
+			document.getElementById( 'htl-find-after' ).textContent = found ? source.slice( end, end + 35 ) : '';
+			prev.disabled = next.disabled = replace.disabled = all.disabled = ! found;
+			if ( found && select ) {
+				var editor = getEditor();
+				if ( editor.cm ) {
+					editor.cm.setSelection( editor.cm.posFromIndex( start ), editor.cm.posFromIndex( end ) );
+				} else {
+					editor.field.setSelectionRange( start, end );
+				}
+			}
+		}
+
+		function scan( select, offset ) {
+			if ( bar.hidden ) {
+				return;
+			}
+			var editor = getEditor();
+			source = editor.cm ? editor.cm.getValue() : editor.field.value;
+			matches = [];
+			var term = query.value;
+			if ( term ) {
+				for ( var at = source.indexOf( term ); at !== -1; at = source.indexOf( term, at + term.length ) ) {
+					matches.push( at );
+				}
+			}
+			index = offset ? matches.findIndex( function ( pos ) { return pos >= offset; } ) : 0;
+			if ( index < 0 ) {
+				index = 0;
+			}
+			show( select );
+		}
+
+		function open() {
+			var editor = getEditor();
+			var start = editor.cm ? editor.cm.indexFromPos( editor.cm.getCursor( 'from' ) ) : editor.field.selectionStart;
+			var selected = editor.cm ? editor.cm.getSelection() : editor.field.value.slice( start, editor.field.selectionEnd );
+			if ( selected && ! /[\r\n]/.test( selected ) ) {
+				query.value = selected;
+			}
+			bar.hidden = false;
+			toggle.setAttribute( 'aria-expanded', 'true' );
+			scan( true, start );
+			query.focus();
+			query.select();
+		}
+
+		function close() {
+			bar.hidden = true;
+			toggle.setAttribute( 'aria-expanded', 'false' );
+			var editor = getEditor();
+			( editor.cm || editor.field ).focus();
+		}
+
+		function move( delta ) {
+			if ( matches.length ) {
+				index = ( index + delta + matches.length ) % matches.length;
+				show( true );
+			}
+		}
+
+		function apply( every ) {
+			if ( ! matches.length ) {
+				return;
+			}
+			var editor = getEditor();
+			if ( every && ! window.confirm( i18nString( 'replaceMatches' ).replace( '%1$d', matches.length ).replace( '%2$s', editor.name.toUpperCase() ) ) ) {
+				return;
+			}
+			var start = every ? 0 : matches[ index ];
+			var end = every ? source.length : start + query.value.length;
+			var text = every ? source.split( query.value ).join( replacement.value ) : replacement.value;
+			if ( editor.cm ) {
+				editor.cm.replaceRange( text, editor.cm.posFromIndex( start ), editor.cm.posFromIndex( end ), 'htl-replace' );
+				editor.cm.save();
+			} else {
+				editor.field.setRangeText( text, start, end, 'end' );
+				editor.field.dispatchEvent( new Event( 'input', { bubbles: true } ) );
+			}
+			scan( true, every ? 0 : start + text.length );
+			if ( ! matches.length ) {
+				// Disabling the last clicked button otherwise drops focus outside the workspace.
+				replacement.focus();
+			}
+		}
+
+		toggle.addEventListener( 'click', function () { bar.hidden ? open() : close(); } );
+		document.getElementById( 'htl-find-close' ).addEventListener( 'click', close );
+		query.addEventListener( 'input', function () { scan( true ); } );
+		prev.addEventListener( 'click', function () { move( -1 ); } );
+		next.addEventListener( 'click', function () { move( 1 ); } );
+		replace.addEventListener( 'click', function () { apply( false ); } );
+		all.addEventListener( 'click', function () { apply( true ); } );
+
+		function shortcut( event ) {
+			var editor = getEditor();
+			var inCode = event.target === editor.field || ( editor.cm && editor.cm.getWrapperElement().contains( event.target ) );
+			var inBar = event.target === query || event.target === replacement;
+			if ( ( inCode || inBar ) && ( event.ctrlKey || event.metaKey ) && ! event.altKey && ! event.shiftKey && event.key.toLowerCase() === 'f' ) {
+				open();
+			} else if ( ! bar.hidden && event.key === 'Escape' ) {
+				close();
+			} else if ( ! bar.hidden && inBar && event.key === 'Enter' ) {
+				if ( event.target === query ) {
+					move( event.shiftKey ? -1 : 1 );
+				} else {
+					apply( false );
+				}
+			} else {
+				return false;
+			}
+			event.preventDefault();
+			event.stopPropagation();
+			return true;
+		}
+		return { scan: scan, shortcut: shortcut };
+	}
+
 	function initWorkspace() {
 		var root = document.getElementById( 'htl-workspace' );
 		if ( ! root ) {
@@ -426,6 +563,10 @@
 			}
 		}
 
+		var find = initFind( function () {
+			return { name: active, cm: active === 'html' ? htmlCM : cssCM, field: active === 'html' ? html : css };
+		} );
+
 		function switchTab( name ) {
 			active = name;
 			suggestions.hidden = true;
@@ -436,6 +577,7 @@
 				document.getElementById( 'htl-panel-' + key ).hidden = key !== active;
 			} );
 			refresh();
+			find.scan( true );
 		}
 		[ 'html', 'css' ].forEach( function ( key ) {
 			var tab = document.getElementById( 'htl-tab-' + key );
@@ -500,6 +642,7 @@
 
 		var updatePreview = initPreview( root, htmlCM, cssCM, refresh );
 		function changed() {
+			find.scan( false );
 			if ( updatePreview ) {
 				updatePreview();
 			}
@@ -587,7 +730,7 @@
 					var count = suggestions.children.length;
 					selectSuggestion( ( selected + count + ( event.key === 'ArrowDown' ? 1 : -1 ) ) % count );
 				}
-			} else if ( expanded && event.key === 'Escape' ) {
+			} else if ( ! find.shortcut( event ) && expanded && event.key === 'Escape' ) {
 				event.preventDefault();
 				toggleScreen();
 			}

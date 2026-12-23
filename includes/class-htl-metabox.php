@@ -170,6 +170,8 @@ class HTL_Metabox {
 				'previewNonce'          => wp_create_nonce( 'htl_live_preview_' . $post->ID ),
 				'customTags'            => has_filter( 'htl_template_tags' ),
 				'i18n'                  => array(
+					/* translators: 1: Match count, 2: Active editor tab. */
+					'replaceMatches'  => __( 'Replace all matches (%1$d) in %2$s?', 'html-templates-lite' ),
 					'revisionBusy'    => __( 'Loading revision…', 'html-templates-lite' ),
 					'revisionFailed'  => __( 'Revision unavailable. Refresh the editor and try again.', 'html-templates-lite' ),
 					'revisionSame'    => __( 'The HTML and CSS match this revision.', 'html-templates-lite' ),
@@ -397,10 +399,29 @@ class HTL_Metabox {
 				</div>
 				<span id="htl-dirty" role="status" hidden><?php esc_html_e( 'Unsaved changes', 'html-templates-lite' ); ?></span>
 				<div class="htl-actions">
+					<button type="button" class="button" id="htl-find-toggle" aria-expanded="false" aria-controls="htl-find-bar" aria-keyshortcuts="Control+f Meta+f"><?php esc_html_e( 'Find and replace', 'html-templates-lite' ); ?></button>
 					<button type="button" class="button" id="htl-preview-toggle" aria-controls="htl-preview-panel" aria-expanded="false"><?php esc_html_e( 'Live preview', 'html-templates-lite' ); ?></button>
 					<button type="button" class="button" id="htl-expand" aria-pressed="false"><?php esc_html_e( 'Full screen', 'html-templates-lite' ); ?></button>
 					<button type="button" class="button button-primary" id="htl-save" aria-keyshortcuts="Control+s Meta+s"><?php esc_html_e( 'Save', 'html-templates-lite' ); ?></button>
 				</div>
+			</div>
+			<div id="htl-find-bar" role="group" aria-label="<?php esc_attr_e( 'Find and replace', 'html-templates-lite' ); ?>" hidden>
+				<div class="htl-find-row">
+					<label for="htl-find"><?php esc_html_e( 'Find', 'html-templates-lite' ); ?></label>
+					<input type="text" id="htl-find" autocomplete="off" spellcheck="false" aria-describedby="htl-find-help">
+					<span id="htl-find-count" role="status"></span>
+					<button type="button" class="button" id="htl-find-prev"><?php esc_html_e( 'Previous', 'html-templates-lite' ); ?></button>
+					<button type="button" class="button" id="htl-find-next"><?php esc_html_e( 'Next', 'html-templates-lite' ); ?></button>
+					<button type="button" class="button-link" id="htl-find-close"><?php esc_html_e( 'Close', 'html-templates-lite' ); ?></button>
+				</div>
+				<div class="htl-find-row">
+					<label for="htl-replacement"><?php esc_html_e( 'Replace with', 'html-templates-lite' ); ?></label>
+					<input type="text" id="htl-replacement" autocomplete="off" spellcheck="false">
+					<button type="button" class="button" id="htl-replace"><?php esc_html_e( 'Replace', 'html-templates-lite' ); ?></button>
+					<button type="button" class="button" id="htl-replace-all"><?php esc_html_e( 'Replace all', 'html-templates-lite' ); ?></button>
+				</div>
+				<p id="htl-find-help" class="description"><?php esc_html_e( 'Case-sensitive search in the active tab. Enter goes forward, Shift + Enter goes back.', 'html-templates-lite' ); ?></p>
+				<div class="htl-find-context"><span id="htl-find-before"></span><mark id="htl-find-match"></mark><span id="htl-find-after"></span></div>
 			</div>
 			<div class="htl-panes">
 				<div class="htl-source">

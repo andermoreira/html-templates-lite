@@ -866,3 +866,43 @@ msgstr "Detalhes"
 #: includes/class-htl-diagnostics.php
 msgid "No entries in this group."
 msgstr "Nenhum item neste grupo."
+
+#: includes/class-htl-metabox.php
+msgid "Replace all matches (%1$d) in %2$s?"
+msgstr "Substituir todas as ocorrências (%1$d) na aba %2$s?"
+
+#: includes/class-htl-metabox.php
+msgid "Find and replace"
+msgstr "Buscar e substituir"
+
+#: includes/class-htl-metabox.php
+msgid "Find"
+msgstr "Buscar"
+
+#: includes/class-htl-metabox.php
+msgid "Previous"
+msgstr "Anterior"
+
+#: includes/class-htl-metabox.php
+msgid "Next"
+msgstr "Próxima"
+
+#: includes/class-htl-metabox.php
+msgid "Close"
+msgstr "Fechar"
+
+#: includes/class-htl-metabox.php
+msgid "Replace with"
+msgstr "Substituir por"
+
+#: includes/class-htl-metabox.php
+msgid "Replace"
+msgstr "Substituir"
+
+#: includes/class-htl-metabox.php
+msgid "Replace all"
+msgstr "Substituir tudo"
+
+#: includes/class-htl-metabox.php
+msgid "Case-sensitive search in the active tab. Enter goes forward, Shift + Enter goes back."
+msgstr "A busca diferencia maiúsculas de minúsculas na aba ativa. Enter avança e Shift + Enter volta."

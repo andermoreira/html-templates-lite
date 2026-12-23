@@ -63,16 +63,18 @@ test( 'template diagnostics report structural errors and leave the source untouc
 	assert.equal( report.textContent, 'OK' );
 } );
 
-function workspace( published = false, preview = null ) {
+function workspace( published = false, preview = null, confirm = () => false ) {
 	function element( value = '' ) {
 		const handlers = {};
 		return {
 			classList: { toggle( key, state ) { this[ key ] = state; } },
 			value, hidden: false, attributes: {}, children: [],
-			addEventListener( name, fn ) { handlers[ name ] = fn; },
-			fire( name, event = {} ) { handlers[ name ]?.( event ); },
+			addEventListener( name, fn ) { ( handlers[ name ] ||= [] ).push( fn ); },
+			fire( name, event = {} ) { handlers[ name ]?.forEach( fn => fn( event ) ); },
 			click() { this.clicks = ( this.clicks || 0 ) + 1; this.fire( 'click' ); },
-			focus() {}, setAttribute( name, val ) { this.attributes[ name ] = String( val ); },
+			focus() { this.focused = true; }, select() {},
+			setSelectionRange( from, to ) { this.selectionStart = from; this.selectionEnd = to; },
+			setAttribute( name, val ) { this.attributes[ name ] = String( val ); },
 			appendChild( node ) { this.children.push( node ); },
 			replaceChildren( ...nodes ) { this.children = nodes; },
 			setRangeText( text, from, to ) {
@@ -85,9 +87,12 @@ function workspace( published = false, preview = null ) {
 	const els = {};
 	for ( const id of [ 'htl-workspace', 'htl-toolbar', 'htl-tab-html', 'htl-tab-css', 'htl-panel-html', 'htl-panel-css',
 		'htl_template_html', 'htl_template_css', 'htl-dirty', 'htl-expand', 'htl-save', 'htl-suggestions', 'htl-template-report',
+		'htl-find-toggle', 'htl-find-bar', 'htl-find', 'htl-find-count', 'htl-find-prev', 'htl-find-next', 'htl-find-close',
+		'htl-replacement', 'htl-replace', 'htl-replace-all', 'htl-find-before', 'htl-find-match', 'htl-find-after',
 		'post', 'save-post', 'publish', 'original_post_status' ] ) {
 		els[ id ] = element();
 	}
+	els['htl-find-bar'].hidden = true;
 	if ( preview ) {
 		for ( const name of [ 'toggle', 'panel', 'context', 'device', 'frame', 'stage', 'status' ] ) {
 			els['htl-preview-' + name] = element();
@@ -110,7 +115,7 @@ function workspace( published = false, preview = null ) {
 		document: doc, Event, URLSearchParams, AbortController, fetch: preview,
 		ResizeObserver: class { observe() {} },
 		setTimeout, clearTimeout,
-		window: { ajaxurl: '/ajax', htlEditorSettings: { previewId: 12, previewNonce: 'test', i18n: { unsaved: 'Modified' } } }
+		window: { confirm, ajaxurl: '/ajax', htlEditorSettings: { previewId: 12, previewNonce: 'test', i18n: { unsaved: 'Modified' } } }
 	} );
 	return els;
 }
@@ -425,4 +430,72 @@ test( 'template history compares unsaved code and restores only after confirmati
 	await select.change();
 	assert.equal( restore.disabled, true );
 	assert.equal( fields['htl-diff-html'].hidden, true );
+} );
+
+test( 'literal find wraps, replaces in the active tab and confirms replace all', () => {
+	let accept = false;
+	let prompts = 0;
+	const ui = workspace( false, null, () => { prompts++; return accept; } );
+	const html = ui.htl_template_html;
+	const css = ui.htl_template_css;
+	const find = ui['htl-find'];
+	const count = ui['htl-find-count'];
+	html.value = 'A.b a.b a.b';
+	css.value = 'a.b a.b';
+	html.setSelectionRange( 4, 7 );
+	const press = ( key, target, flags = {} ) => {
+		let handled = false;
+		ui['htl-workspace'].fire( 'keydown', { key, target, ...flags, preventDefault() { handled = true; }, stopPropagation() {} } );
+		return handled;
+	};
+	assert.ok( press( 'f', html, { ctrlKey: true } ) );
+	assert.equal( find.value, 'a.b' );
+	assert.equal( count.textContent, '1 / 2' );
+	assert.ok( press( 'Enter', find, { shiftKey: true } ) );
+	assert.equal( html.selectionStart, 8 );
+	assert.equal( count.textContent, '2 / 2' );
+	assert.ok( press( 'Enter', find ) );
+	assert.equal( html.selectionStart, 4 );
+	ui['htl-replacement'].value = '$&';
+	ui['htl-replace'].click();
+	assert.equal( html.value, 'A.b $& a.b' );
+	assert.equal( count.textContent, '1 / 1' );
+	assert.equal( ui['htl-dirty'].hidden, false );
+	ui['htl-tab-css'].click();
+	assert.equal( count.textContent, '1 / 2' );
+	ui['htl-replace-all'].click();
+	assert.equal( css.value, 'a.b a.b' );
+	accept = true;
+	ui['htl-replace-all'].click();
+	assert.equal( prompts, 2 );
+	assert.equal( css.value, '$& $&' );
+	assert.equal( html.value, 'A.b $& a.b' );
+	assert.equal( ui['htl-replace'].disabled, true );
+	assert.equal( ui['htl-replacement'].focused, true );
+	assert.equal( ui['save-post'].clicks, undefined );
+	find.value = '';
+	find.fire( 'input' );
+	assert.equal( ui['htl-replace-all'].disabled, true );
+	assert.ok( press( 'Escape', find ) );
+	assert.equal( ui['htl-find-bar'].hidden, true );
+} );
+
+test( 'find refreshes on edits without moving the caret or replacing stale text', () => {
+	const ui = workspace();
+	const html = ui.htl_template_html;
+	html.value = 'xx xx';
+	ui['htl-find-toggle'].click();
+	ui['htl-find'].value = 'xx';
+	ui['htl-find'].fire( 'input' );
+	ui['htl-find-next'].click();
+	assert.equal( html.selectionStart, 3 );
+	html.value = 'xx';
+	html.setSelectionRange( 1, 1 );
+	html.fire( 'input' );
+	assert.equal( html.selectionStart, 1 );
+	assert.equal( ui['htl-find-count'].textContent, '1 / 1' );
+	ui['htl-replacement'].value = '';
+	ui['htl-replace'].click();
+	assert.equal( html.value, '' );
+	assert.equal( ui['htl-find-next'].disabled, true );
 } );

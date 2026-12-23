@@ -146,6 +146,7 @@ Abra Templates HTML → Diagnóstico. Confira inclusões quebradas, ciclos, vín
 == Changelog ==
 
 = Não lançado =
+* Busca e substituição de texto em HTML ou CSS com Ctrl + F ou ⌘ + F, contagem, navegação e confirmação para substituir tudo na aba ativa.
 * Painel de diagnóstico com inclusões quebradas, ciclos, vínculos indisponíveis e templates sem referências encontradas.
 * Histórico de revisões no editor com comparação de HTML e CSS e restauração antes de salvar.
 * Transferência em lote por JSON com dependências, novos rascunhos e ajuste das inclusões quando um slug já existe.

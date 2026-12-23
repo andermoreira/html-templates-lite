@@ -514,3 +514,32 @@ body.htl-editing { overflow: hidden; }
 #htl-history pre strong { color: #38546b; background: #f0f6fc; }
 #htl-history pre del { background: #ffebe9; color: #721c24; }
 #htl-history pre ins { background: #dafbe1; color: #164a29; }
+
+#htl-find-bar {
+	border: 1px solid var(--htl-line);
+	border-bottom: 0;
+	background: var(--htl-tint);
+	padding: 10px 12px;
+}
+.htl-find-row {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 6px;
+	margin-bottom: 6px;
+}
+.htl-find-row label { flex: 0 0 100px; }
+.htl-find-row input[type="text"] {
+	flex: 1 1 150px;
+	min-width: 0;
+	font-family: ui-monospace, Menlo, Consolas, monospace;
+}
+#htl-find-count { min-width: 44px; text-align: center; font-variant-numeric: tabular-nums; }
+#htl-find-close { padding: 4px 6px; }
+#htl-find-help { margin: 4px 0 0; }
+.htl-find-context { font: 13px/1.6 ui-monospace, Menlo, Consolas, monospace; overflow-wrap: anywhere; white-space: pre-wrap; }
+#htl-find-match { color: #1d2327; background: #ffdf80; }
+@container (max-width: 560px) {
+	.htl-find-row label { flex-basis: 100%; }
+	.htl-find-row input[type="text"] { flex-basis: 100%; }
+}

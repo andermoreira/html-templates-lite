@@ -127,6 +127,11 @@ if ( false === strpos( $editor_markup, 'id="htl-workspace"' ) ) {
 if ( false === strpos( $editor_markup, 'id="htl-revision"' ) || false === strpos( $editor_markup, 'id="htl-restore"' ) ) {
 	WP_CLI::error( 'Missing revision comparison controls.' );
 }
+foreach ( array( 'htl-find-toggle', 'htl-find-bar', 'htl-find', 'htl-replacement', 'htl-replace-all', 'htl-find-count' ) as $control ) {
+	if ( 1 !== substr_count( $editor_markup, 'id="' . $control . '"' ) ) {
+		WP_CLI::error( 'Missing or duplicated search control: ' . $control );
+	}
+}
 WP_CLI::success( 'Editor markup verified.' );
 
 $starters = new WP_HTML_Tag_Processor( $editor_markup );
