@@ -35,6 +35,7 @@ class HTL_Metabox {
 		add_action( 'save_post', array( $this, 'save' ) );
 		add_action( 'admin_enqueue_scripts', array( $this, 'enqueue_assets' ) );
 		add_action( 'init', array( $this, 'register_meta_fields' ) );
+		add_action( 'wp_ajax_htl_revision', array( $this, 'read_revision' ) );
 		add_action( 'admin_post_htl_duplicate_template', array( $this, 'handle_duplicate' ) );
 	}
 
@@ -165,26 +166,33 @@ class HTL_Metabox {
 				'css'                   => $css_settings,
 				'postTypesWithCategory' => $post_types_with_category,
 				'previewId'             => $post->ID,
+				'revisionNonce'         => wp_create_nonce( 'htl_revision_' . $post->ID ),
 				'previewNonce'          => wp_create_nonce( 'htl_live_preview_' . $post->ID ),
 				'customTags'            => has_filter( 'htl_template_tags' ),
 				'i18n'                  => array(
-					'starterApplied' => __( 'Starter applied. Review the code before saving.', 'html-templates-lite' ),
-					'replaceStarter' => __( 'Replace the current HTML and CSS with this starter? Your title will be kept.', 'html-templates-lite' ),
-					'trashWarning'   => HTL_Admin_List::trash_warning(),
-					'invalidFile'    => __( 'Invalid template JSON. Choose a file exported by HTML Templates Lite.', 'html-templates-lite' ),
-					'replaceCode'    => __( 'Replace the title, HTML and CSS in this editor? Unsaved edits will be lost.', 'html-templates-lite' ),
-					'imported'       => __( 'Imported into the editor. Review the code before saving.', 'html-templates-lite' ),
-					'previewBusy'    => __( 'Updating preview…', 'html-templates-lite' ),
-					'previewError'   => __( 'Preview unavailable. Check your connection and reopen the preview.', 'html-templates-lite' ),
-					'fullScreen'     => __( 'Full screen', 'html-templates-lite' ),
-					'exitScreen'     => __( 'Exit full screen', 'html-templates-lite' ),
-					'nestedLoop'     => __( 'Nested loops are not supported.', 'html-templates-lite' ),
-					'brokenLoop'     => __( 'Check the opening and closing loop tags.', 'html-templates-lite' ),
-					'missingInclude' => __( 'Template unavailable for inclusion', 'html-templates-lite' ),
-					'unknownTag'     => __( 'Unrecognized tag', 'html-templates-lite' ),
-					'checkPassed'    => __( 'No issues found in the checked tags.', 'html-templates-lite' ),
-					'inserted'       => __( 'Inserted into the HTML, at the cursor position.', 'html-templates-lite' ),
-					'insertFailed'   => __( 'Could not insert. Reload the page and try again.', 'html-templates-lite' ),
+					'revisionBusy'    => __( 'Loading revision…', 'html-templates-lite' ),
+					'revisionFailed'  => __( 'Revision unavailable. Refresh the editor and try again.', 'html-templates-lite' ),
+					'revisionSame'    => __( 'The HTML and CSS match this revision.', 'html-templates-lite' ),
+					'revisionDiff'    => __( '− Current editor lines · + Selected revision lines', 'html-templates-lite' ),
+					'revisionConfirm' => __( 'Replace the current HTML and CSS with this revision? Unsaved code will be lost. The title will stay the same.', 'html-templates-lite' ),
+					'revisionDone'    => __( 'Restored in the editor. Save to keep these changes.', 'html-templates-lite' ),
+					'starterApplied'  => __( 'Starter applied. Review the code before saving.', 'html-templates-lite' ),
+					'replaceStarter'  => __( 'Replace the current HTML and CSS with this starter? Your title will be kept.', 'html-templates-lite' ),
+					'trashWarning'    => HTL_Admin_List::trash_warning(),
+					'invalidFile'     => __( 'Invalid template JSON. Choose a file exported by HTML Templates Lite.', 'html-templates-lite' ),
+					'replaceCode'     => __( 'Replace the title, HTML and CSS in this editor? Unsaved edits will be lost.', 'html-templates-lite' ),
+					'imported'        => __( 'Imported into the editor. Review the code before saving.', 'html-templates-lite' ),
+					'previewBusy'     => __( 'Updating preview…', 'html-templates-lite' ),
+					'previewError'    => __( 'Preview unavailable. Check your connection and reopen the preview.', 'html-templates-lite' ),
+					'fullScreen'      => __( 'Full screen', 'html-templates-lite' ),
+					'exitScreen'      => __( 'Exit full screen', 'html-templates-lite' ),
+					'nestedLoop'      => __( 'Nested loops are not supported.', 'html-templates-lite' ),
+					'brokenLoop'      => __( 'Check the opening and closing loop tags.', 'html-templates-lite' ),
+					'missingInclude'  => __( 'Template unavailable for inclusion', 'html-templates-lite' ),
+					'unknownTag'      => __( 'Unrecognized tag', 'html-templates-lite' ),
+					'checkPassed'     => __( 'No issues found in the checked tags.', 'html-templates-lite' ),
+					'inserted'        => __( 'Inserted into the HTML, at the cursor position.', 'html-templates-lite' ),
+					'insertFailed'    => __( 'Could not insert. Reload the page and try again.', 'html-templates-lite' ),
 				),
 			)
 		);
@@ -264,6 +272,68 @@ class HTL_Metabox {
 				<?php
 			}
 		);
+	}
+
+	private function has_revision_code( $id ) {
+		return metadata_exists( 'post', $id, self::META_HTML ) && metadata_exists( 'post', $id, self::META_CSS );
+	}
+
+	public function read_revision() {
+		$template_id = isset( $_POST['template_id'] ) ? absint( $_POST['template_id'] ) : 0;
+		$revision_id = isset( $_POST['revision_id'] ) ? absint( $_POST['revision_id'] ) : 0;
+		if ( ! check_ajax_referer( 'htl_revision_' . $template_id, 'nonce', false )
+			|| ! $template_id || ! $revision_id || HTL_Post_Type::SLUG !== get_post_type( $template_id )
+			|| 'trash' === get_post_status( $template_id ) || ! current_user_can( 'unfiltered_html' )
+			|| ! current_user_can( 'edit_post', $template_id ) || wp_is_post_autosave( $revision_id )
+			|| wp_is_post_revision( $revision_id ) !== $template_id || ! $this->has_revision_code( $revision_id ) ) {
+			wp_send_json_error( null, 403 );
+		}
+		wp_send_json_success(
+			array(
+				'html' => get_post_meta( $revision_id, self::META_HTML, true ),
+				'css'  => get_post_meta( $revision_id, self::META_CSS, true ),
+			)
+		);
+	}
+
+	private function render_history( $post ) {
+		if ( 'auto-draft' === $post->post_status || ! current_user_can( 'edit_post', $post->ID ) || ! function_exists( 'wp_post_revision_meta_keys' ) ) {
+			return;
+		}
+		$revisions = wp_get_post_revisions(
+			$post->ID,
+			array(
+				'posts_per_page' => 20,
+				'orderby'        => 'ID',
+				'order'          => 'DESC',
+			)
+		);
+		$revisions = array_filter(
+			$revisions,
+			function ( $revision ) {
+				return ! wp_is_post_autosave( $revision ) && $this->has_revision_code( $revision->ID );
+			}
+		);
+		if ( ! $revisions ) {
+			return;
+		}
+		?>
+		<details class="htl-transfer" id="htl-history">
+			<summary><?php esc_html_e( 'Revision history', 'html-templates-lite' ); ?></summary>
+			<p class="description"><?php esc_html_e( 'Compare saved code with the editor. Restoring changes only HTML and CSS until you save.', 'html-templates-lite' ); ?></p>
+			<label for="htl-revision"><?php esc_html_e( 'Revision', 'html-templates-lite' ); ?></label>
+			<select id="htl-revision">
+				<option value=""><?php esc_html_e( 'Choose a revision', 'html-templates-lite' ); ?></option>
+				<?php foreach ( $revisions as $revision ) : ?>
+					<option value="<?php echo esc_attr( $revision->ID ); ?>"><?php echo esc_html( '#' . $revision->ID . ' · ' . get_the_date( '', $revision ) . ' · ' . get_the_time( '', $revision ) ); ?></option>
+				<?php endforeach; ?>
+			</select>
+			<button type="button" class="button" id="htl-restore" disabled><?php esc_html_e( 'Restore in editor', 'html-templates-lite' ); ?></button>
+			<p id="htl-revision-status" role="status"></p>
+			<pre id="htl-diff-html" aria-label="HTML" tabindex="0" hidden></pre>
+			<pre id="htl-diff-css" aria-label="CSS" tabindex="0" hidden></pre>
+		</details>
+		<?php
 	}
 
 	/**
@@ -409,6 +479,8 @@ class HTL_Metabox {
 				<button type="button" class="button" id="htl-export"><?php esc_html_e( 'Export JSON', 'html-templates-lite' ); ?></button>
 				<p id="htl-transfer-status" role="status"></p>
 			</details>
+
+			<?php $this->render_history( $post ); ?>
 
 			<p id="htl-insert-status" class="screen-reader-text" role="status" aria-live="polite" aria-atomic="true"></p>
 		</div>

@@ -26,7 +26,7 @@ O resto do site continua normal, com o tema de sempre. Se um template for exclu�
 - **Home e arquivos** — tela de Ajustes para escolher template de home, categoria, tag, autor, data, busca e 404.
 - **Prévia ao vivo**, **Abrir versão salva** e **Salvar como cópia** na tela de edição.
 - **Editor de código** com destaque de sintaxe (CodeMirror nativo do core). Tags clicáveis inserem no HTML, na posição do cursor; `{{include}}` e `{{menu}}` têm seletor; o formulário **Inserir lista de posts** monta o bloco `{{loop}}`.
-- **Revisões nativas** — histórico de versões do HTML/CSS pela tela padrão de revisões (WP 6.4+).
+- **Revisões nativas** — compare e restaure o HTML e o CSS no editor do template (WP 6.4+).
 - **Posts com senha continuam protegidos** — inclusive dentro de `{{loop}}`.
 - **Extensível sem editar o plugin** — cinco filtros para desenvolvedores.
 
@@ -61,6 +61,14 @@ Em **Templates HTML → Todos os templates**, abra os grupos da coluna **Usado p
 A lista mostra referências salvas, inclusive as de templates sem publicação. Com JavaScript ativo, o painel pede confirmação antes de mover templates referenciados para a lixeira, inclusive em lote. A confirmação não bloqueia a exclusão por outros meios.
 
 Use **Categorias de templates** para organizar cabeçalhos, rodapés e páginas sem misturá-los às categorias dos posts. Clique em uma categoria na listagem para filtrar. **Salvar como cópia** cria um rascunho com o HTML, o CSS e as categorias originais. Os vínculos continuam apontando para o original.
+
+### Histórico de revisões
+
+No editor, abra **Histórico de revisões** e escolha uma versão por número, data e hora. A comparação leva em conta as alterações ainda não salvas. O sinal `-` indica as linhas que sairão do editor e `+` indica as que entrarão. Os números em `@@ -3 +5 @@` indicam onde o trecho começa no editor e na revisão.
+
+Clique em **Restaurar no editor** e confirme para substituir o HTML e o CSS. A prévia ao vivo fecha e o título permanece intacto. Revise o resultado antes de salvar ou atualizar o template.
+
+O painel consulta os 20 registros mais recentes do WordPress e exibe apenas revisões com ambos os campos de código, sem salvamentos automáticos. Ele aparece quando há pelo menos uma versão compatível e requer WordPress 6.4 ou superior com revisões habilitadas.
 
 ### Importar e exportar JSON
 

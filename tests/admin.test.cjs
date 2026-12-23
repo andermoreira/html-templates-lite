@@ -382,3 +382,47 @@ test( 'rule priority updates conflicts and submitted indexes', () => {
 	events.change();
 	assert.equal( general.querySelector( '.htl-rule-warning' ).textContent, 'Covered by #1' );
 } );
+
+test( 'template history compares unsaved code and restores only after confirmation', async () => {
+	const fields = {};
+	function field( id, value = '' ) {
+		fields[ id ] = { value, appendChild( node ) { this.textContent += node.textContent; }, addEventListener( key, fn ) { this[ key ] = fn; }, dispatchEvent( event ) { this[ event.type ]?.(); } };
+	}
+	[ 'htl-import', 'htl-export', 'htl-revision', 'htl-revision-status', 'htl-restore', 'htl-diff-html', 'htl-diff-css' ].forEach( id => field( id ) );
+	field( 'title', 'Keep me' );
+	field( 'htl_template_html', 'same\nunsaved\nend' );
+	field( 'htl_template_css', 'main {}' );
+	const revision = { html: 'same\n<script>old()</script>\nend', css: 'main {}' };
+	let timer;
+	let confirm = false;
+	let result = { success: true, data: revision };
+	vm.runInNewContext( fs.readFileSync( require.resolve( '../assets/admin.js' ), 'utf8' ), {
+		document: { createElement: () => ( {} ), getElementById: id => fields[ id ], querySelector: () => null },
+		window: { confirm: () => confirm, htlEditorSettings: { previewId: 7, revisionNonce: 'test', i18n: { revisionSame: 'Same', revisionDone: 'Restored' } } },
+		Event, URLSearchParams, setTimeout( fn ) { timer = fn; return 1; }, clearTimeout() { timer = null; },
+		fetch: async ( url, request ) => {
+			assert.equal( request.body.get( 'revision_id' ), '5' );
+			assert.equal( request.body.has( 'html' ), false );
+			return { ok: true, json: async () => result };
+		}
+	} );
+	const select = fields['htl-revision'];
+	const restore = fields['htl-restore'];
+	select.value = '5';
+	await select.change();
+	assert.match( fields['htl-diff-html'].textContent, /- unsaved\n\+ <script>old\(\)<\/script>/ );
+	assert.equal( fields['htl-diff-css'].hidden, true );
+	restore.click();
+	assert.equal( fields.htl_template_html.value, 'same\nunsaved\nend' );
+	confirm = true;
+	restore.click();
+	assert.equal( fields.htl_template_html.value, revision.html );
+	assert.equal( fields.title.value, 'Keep me' );
+	timer?.();
+	assert.equal( fields['htl-revision-status'].textContent, 'Restored' );
+	assert.equal( restore.disabled, true );
+	result = { success: false };
+	await select.change();
+	assert.equal( restore.disabled, true );
+	assert.equal( fields['htl-diff-html'].hidden, true );
+} );

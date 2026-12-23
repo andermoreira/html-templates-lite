@@ -635,6 +635,141 @@
 		}, true );
 	}
 
+	// Anchor changed blocks on unique matching lines without a quadratic diff matrix.
+	function showDiff( key, current, saved ) {
+		var panel = document.getElementById( 'htl-diff-' + key );
+		panel.hidden = current === saved;
+		panel.textContent = '';
+		if ( panel.hidden ) {
+			return;
+		}
+		var before = current.split( '\n' );
+		var after = saved.split( '\n' );
+		var positions = new Map();
+		after.forEach( function ( line, index ) {
+			positions.set( line, positions.has( line ) ? -1 : index );
+		} );
+		var i = 0;
+		var j = 0;
+		panel.textContent = key.toUpperCase() + '\n';
+
+		function block( tag, prefix, lines ) {
+			if ( lines.length ) {
+				var part = document.createElement( tag );
+				part.textContent = prefix + lines.join( '\n' + prefix ) + '\n';
+				panel.appendChild( part );
+			}
+		}
+
+		while ( i < before.length || j < after.length ) {
+			if ( before[ i ] === after[ j ] ) {
+				i++;
+				j++;
+				continue;
+			}
+			var start = i;
+			while ( i < before.length && ! ( positions.get( before[ i ] ) >= j ) ) {
+				i++;
+			}
+			var end = i === before.length ? after.length : positions.get( before[ i ] );
+			// Keep repeated unchanged lines at the end of the block out of the diff.
+			var left = i;
+			var right = end;
+			while ( left > start && right > j && before[ left - 1 ] === after[ right - 1 ] ) {
+				left--;
+				right--;
+			}
+			block( 'strong', '@@ ', [ '-' + ( start + 1 ) + ' +' + ( j + 1 ) + ' @@' ] );
+			block( 'del', '- ', before.slice( start, left ) );
+			block( 'ins', '+ ', after.slice( j, right ) );
+			j = end;
+		}
+	}
+
+	function initHistory( currentTemplate, restoreCode ) {
+		var select = document.getElementById( 'htl-revision' );
+		if ( ! select ) {
+			return;
+		}
+		var settings = window.htlEditorSettings;
+		var restore = document.getElementById( 'htl-restore' );
+		var status = document.getElementById( 'htl-revision-status' );
+		var revision;
+		var latest = 0;
+
+		function compare() {
+			var current = currentTemplate();
+			var saved = revision || current;
+			showDiff( 'html', current.html, saved.html );
+			showDiff( 'css', current.css, saved.css );
+			restore.disabled = current.html === saved.html && current.css === saved.css;
+			if ( revision ) {
+				status.textContent = i18nString( restore.disabled ? 'revisionSame' : 'revisionDiff' );
+			}
+		}
+
+		select.addEventListener( 'change', async function () {
+			var request = ++latest;
+			revision = null;
+			compare();
+			status.textContent = '';
+			if ( ! select.value ) {
+				return;
+			}
+			status.textContent = i18nString( 'revisionBusy' );
+			try {
+				var response = await fetch( window.ajaxurl, {
+					method: 'POST',
+					body: new URLSearchParams( {
+						action: 'htl_revision', template_id: settings.previewId,
+						nonce: settings.revisionNonce, revision_id: select.value
+					} )
+				} );
+				var result = await response.json();
+				if ( request !== latest ) {
+					return;
+				}
+				if ( ! response.ok || ! result.success || typeof result.data.html !== 'string' || typeof result.data.css !== 'string' ) {
+					throw new Error( 'Revision unavailable' );
+				}
+				revision = {
+					html: result.data.html.replace( /\r\n?/g, '\n' ),
+					css: result.data.css.replace( /\r\n?/g, '\n' )
+				};
+				compare();
+			} catch ( error ) {
+				if ( request === latest ) {
+					status.textContent = i18nString( 'revisionFailed' );
+				}
+			}
+		} );
+
+		restore.addEventListener( 'click', function () {
+			if ( ! revision || restore.disabled || ! window.confirm( i18nString( 'revisionConfirm' ) ) ) {
+				return;
+			}
+			restoreCode( revision );
+			clearTimeout( timer );
+			compare();
+			status.textContent = i18nString( 'revisionDone' );
+		} );
+
+		var timer;
+		function changed() {
+			if ( revision ) {
+				clearTimeout( timer );
+				timer = setTimeout( compare, 200 );
+			}
+		}
+		[ [ 'htl_template_html', htmlEditorInstance ], [ 'htl_template_css', cssEditorInstance ] ].forEach( function ( pair ) {
+			if ( pair[ 1 ] ) {
+				pair[ 1 ].codemirror.on( 'change', changed );
+			} else {
+				document.getElementById( pair[ 0 ] ).addEventListener( 'input', changed );
+			}
+		} );
+	}
+
 	function initTransfer() {
 		var input = document.getElementById( 'htl-import' );
 		var download = document.getElementById( 'htl-export' );
@@ -669,15 +804,31 @@
 			}
 		}
 
-		function fillEditor( data ) {
-			update( title, null, data.title );
+		function fillCode( data ) {
 			update( html, htmlCM, data.html );
 			update( css, cssCM, data.css );
+		}
+
+		function fillEditor( data ) {
+			update( title, null, data.title );
+			fillCode( data );
 			var prompt = document.getElementById( 'title-prompt-text' );
 			if ( prompt ) {
 				prompt.style.visibility = data.title ? 'hidden' : 'visible';
 			}
 		}
+
+		function closePreview() {
+			var preview = document.getElementById( 'htl-preview-panel' );
+			if ( preview && ! preview.hidden ) {
+				document.getElementById( 'htl-preview-toggle' ).click();
+			}
+		}
+
+		initHistory( currentTemplate, function ( revision ) {
+			closePreview();
+			fillCode( revision );
+		} );
 
 		var library = document.getElementById( 'htl-starters' );
 		if ( library ) {
@@ -755,11 +906,7 @@
 				return;
 			}
 
-			// Let the editor review imported shortcodes before they run on the server.
-			var preview = document.getElementById( 'htl-preview-panel' );
-			if ( preview && ! preview.hidden ) {
-				document.getElementById( 'htl-preview-toggle' ).click();
-			}
+			closePreview();
 			fillEditor( data );
 			status.textContent = i18nString( 'imported' );
 		} );

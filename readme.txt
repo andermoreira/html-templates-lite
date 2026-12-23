@@ -109,7 +109,7 @@ Só usuários com a capability `unfiltered_html` (administradores, por padrão, 
 Sim — tanto em posts individuais (mostra o formulário de senha padrão do WordPress em vez do template) quanto dentro de `{{loop}}`: o conteúdo de um post com senha nunca é exposto, nem na lista.
 
 = As mudanças no template têm histórico de versões? =
-Sim, a partir do WordPress 6.4: o HTML e o CSS de cada template são revisionados como qualquer conteúdo de post, então dá pra ver e restaurar versões anteriores pela tela padrão de revisões do WordPress.
+Sim. No WordPress 6.4 ou superior, com revisões habilitadas, abra Histórico de revisões no editor. O painel mostra as versões com HTML e CSS entre os 20 registros mais recentes, exceto salvamentos automáticos. Compare com o código em edição e clique em Restaurar no editor. Confirme, revise e salve para manter a mudança. O título é preservado.
 
 = Funciona na home page ou em páginas de arquivo/categoria/busca? =
 Sim, a partir da 0.5.0. Vá em Templates HTML → Ajustes e escolha um template pra cada situação (home, categoria, tag, autor, data, busca, 404). Se a home do site for uma Página estática, configure o template dela direto naquela Página, do jeito de sempre — o ajuste de "Página inicial" só vale quando a home mostra os posts recentes.
@@ -143,6 +143,7 @@ Em Todos os templates, selecione os templates e use a ação em massa "Exportar 
 == Changelog ==
 
 = Não lançado =
+* Histórico de revisões no editor com comparação de HTML e CSS e restauração antes de salvar.
 * Transferência em lote por JSON com dependências, novos rascunhos e ajuste das inclusões quando um slug já existe.
 * Prioridade das regras por arraste ou setas, avisos de conflito e opção de ignorar regras por post.
 * Oito modelos iniciais editáveis, prévia de arquivo genérico e tag `{{home_url}}` para links à página inicial.

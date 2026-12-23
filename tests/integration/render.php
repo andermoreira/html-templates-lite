@@ -124,6 +124,9 @@ if ( false !== strpos( $editor_markup, '<form' ) || false === strpos( $editor_ma
 if ( false === strpos( $editor_markup, 'id="htl-workspace"' ) ) {
 	WP_CLI::error( 'Missing template editor workspace.' );
 }
+if ( false === strpos( $editor_markup, 'id="htl-revision"' ) || false === strpos( $editor_markup, 'id="htl-restore"' ) ) {
+	WP_CLI::error( 'Missing revision comparison controls.' );
+}
 WP_CLI::success( 'Editor markup verified.' );
 
 $starters = new WP_HTML_Tag_Processor( $editor_markup );
@@ -321,6 +324,48 @@ add_filter(
 		};
 	}
 );
+$read_revision  = static function ( $template, $revision, $nonce ) {
+	$_POST    = array(
+		'template_id' => $template,
+		'revision_id' => $revision,
+		'nonce'       => $nonce,
+	);
+	$_REQUEST = array( 'nonce' => $nonce );
+	ob_start();
+	try {
+		do_action( 'wp_ajax_htl_revision' );
+	} catch ( RuntimeException $error ) {
+		if ( 'End of preview response' !== $error->getMessage() ) {
+			throw $error;
+		}
+	}
+	return json_decode( ob_get_clean(), true );
+};
+$revision_nonce = wp_create_nonce( 'htl_revision_' . $template_id );
+$history        = $read_revision( $template_id, $revision_id, $revision_nonce );
+if ( empty( $history['success'] ) || array(
+	'html' => $markup,
+	'css'  => $style,
+) !== $history['data'] ) {
+	WP_CLI::error( 'History did not return the exact revision code.' );
+}
+wp_set_current_user( $author_id );
+$unauthorized = $read_revision( $template_id, $revision_id, wp_create_nonce( 'htl_revision_' . $template_id ) );
+wp_set_current_user( $admin_id );
+foreach ( array(
+	$unauthorized,
+	$read_revision( $template_id, $revision_id, 'invalid' ),
+	$read_revision( $parent_id, $revision_id, wp_create_nonce( 'htl_revision_' . $parent_id ) ),
+	$read_revision( $template_id, $template_id, $revision_nonce ),
+) as $rejected ) {
+	if ( false !== ( $rejected['success'] ?? null ) || isset( $rejected['data'] ) ) {
+		WP_CLI::error( 'Revision access validation failed.' );
+	}
+}
+$_POST    = array();
+$_REQUEST = array();
+WP_CLI::success( 'Revision history and access controls verified.' );
+
 $request_export  = static function ( $id, $nonce ) {
 	$_REQUEST = array(
 		'template_id' => $id,

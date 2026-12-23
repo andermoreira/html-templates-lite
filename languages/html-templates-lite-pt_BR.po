@@ -770,3 +770,47 @@ msgstr "Importar como rascunhos"
 #: includes/class-htl-bundle.php
 msgid "Could not save the imported templates."
 msgstr "Não foi possível salvar os templates importados."
+
+#: includes/class-htl-metabox.php
+msgid "Loading revision…"
+msgstr "Carregando revisão…"
+
+#: includes/class-htl-metabox.php
+msgid "Revision unavailable. Refresh the editor and try again."
+msgstr "Revisão indisponível. Salve suas alterações antes de recarregar o editor e tentar de novo."
+
+#: includes/class-htl-metabox.php
+msgid "The HTML and CSS match this revision."
+msgstr "O HTML e o CSS já correspondem a esta revisão."
+
+#: includes/class-htl-metabox.php
+msgid "− Current editor lines · + Selected revision lines"
+msgstr "− Linhas atuais do editor · + Linhas da revisão selecionada"
+
+#: includes/class-htl-metabox.php
+msgid "Replace the current HTML and CSS with this revision? Unsaved code will be lost. The title will stay the same."
+msgstr "Substituir o HTML e o CSS atuais por esta revisão? As alterações de código não salvas serão perdidas. O título será mantido."
+
+#: includes/class-htl-metabox.php
+msgid "Restored in the editor. Save to keep these changes."
+msgstr "Código restaurado no editor. Salve para manter as alterações."
+
+#: includes/class-htl-metabox.php
+msgid "Revision history"
+msgstr "Histórico de revisões"
+
+#: includes/class-htl-metabox.php
+msgid "Compare saved code with the editor. Restoring changes only HTML and CSS until you save."
+msgstr "Compare a revisão com o código atual. A restauração altera apenas o HTML e o CSS no editor. Salve para aplicar as mudanças."
+
+#: includes/class-htl-metabox.php
+msgid "Revision"
+msgstr "Revisão"
+
+#: includes/class-htl-metabox.php
+msgid "Choose a revision"
+msgstr "Escolha uma revisão"
+
+#: includes/class-htl-metabox.php
+msgid "Restore in editor"
+msgstr "Restaurar no editor"
