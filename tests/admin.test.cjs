@@ -499,3 +499,122 @@ test( 'find refreshes on edits without moving the caret or replacing stale text'
 	assert.equal( html.value, '' );
 	assert.equal( ui['htl-find-next'].disabled, true );
 } );
+
+function recoveryEditor( records, options = {} ) {
+	const fields = {};
+	const events = {};
+	for ( const name of [ 'title', 'htl_template_html', 'htl_template_css', 'htl-import', 'htl-export', 'htl-recovery', 'htl-recovery-status', 'htl-recover', 'htl-discard' ] ) {
+		fields[ name ] = {
+			value: '', hidden: true,
+			addEventListener( key, fn ) { this[ key ] = fn; },
+			dispatchEvent( event ) { this[ event.type ]?.(); }
+		};
+	}
+	fields.title.value = options.title ?? 'Original';
+	fields.htl_template_html.value = options.html ?? '<main/>';
+	fields.htl_template_css.value = options.css ?? '';
+	fields['htl-recovery'].dataset = { scope: options.scope || 'site:1', template: options.id || '7', fresh: options.fresh ? '1' : '0' };
+	const window = {
+		addEventListener( key, fn ) { events[ key ] = fn; },
+		confirm: () => options.confirm !== false,
+		htlEditorSettings: { i18n: { recoveryError: 'Unavailable', recoveryPending: 'Recover %s', recoverySaved: 'Saved' } },
+		localStorage: {
+			getItem: key => records.get( key ) ?? null,
+			setItem( key, value ) {
+				if ( options.full ) { throw new Error( 'quota' ); }
+				records.set( key, value );
+			},
+			removeItem: key => records.delete( key )
+		}
+	};
+	let task;
+	vm.runInNewContext( fs.readFileSync( require.resolve( '../assets/admin.js' ), 'utf8' ), {
+		window, Event,
+		document: { getElementById: id => fields[ id ], querySelector: () => null, addEventListener() {} },
+		setTimeout( fn ) { task = fn; return 1; }, clearTimeout() { task = null; }
+	} );
+	return { fields, flush: () => events.pagehide?.(), tick: () => task?.() };
+}
+
+test( 'local recovery protects work until explicit recovery or a matching saved version', () => {
+	const records = new Map();
+	const first = recoveryEditor( records );
+	first.fields.title.value = 'Changed';
+	first.fields.htl_template_html.value = '<p>unsaved</p>';
+	first.fields.htl_template_css.value = 'p {}';
+	first.fields.htl_template_css.input();
+	first.tick();
+	assert.equal( records.size, 1 );
+	first.fields.htl_template_html.value = '<p>latest</p>';
+	first.fields.htl_template_html.input();
+	first.flush();
+	for ( const options of [ { id: '8' }, { scope: 'site:2' } ] ) {
+		assert.equal( recoveryEditor( records, options ).fields['htl-recover'].hidden, true );
+	}
+	const cancelled = recoveryEditor( records, { confirm: false } );
+	cancelled.fields['htl-recover'].click();
+	cancelled.fields['htl-discard'].click();
+	assert.equal( cancelled.fields.title.value, 'Original' );
+	assert.equal( records.size, 1 );
+	const reopened = recoveryEditor( records, { html: 'server change' } );
+	assert.equal( reopened.fields.htl_template_html.value, 'server change' );
+	assert.equal( reopened.fields['htl-recover'].hidden, false );
+	reopened.fields['htl-recover'].click();
+	assert.equal( reopened.fields.title.value, 'Changed' );
+	assert.equal( reopened.fields.htl_template_html.value, '<p>latest</p>' );
+	assert.equal( reopened.fields.htl_template_css.value, 'p {}' );
+	reopened.flush();
+	assert.equal( records.size, 1 );
+	recoveryEditor( records, { html: '<p>latest</p>', css: 'p {}', title: 'Changed' } );
+	assert.equal( records.size, 0 );
+} );
+
+test( 'local recovery handles new templates, undo, discard, other tabs and storage failure', () => {
+	const records = new Map();
+	const write = ( editor, title ) => {
+		editor.fields.title.value = title;
+		editor.fields.title.input();
+		editor.flush();
+	};
+	const a = recoveryEditor( records );
+	const b = recoveryEditor( records );
+	write( a, 'A' );
+	write( b, 'B' );
+	assert.equal( b.fields['htl-recover'].hidden, false );
+	assert.equal( JSON.parse( Array.from( records.values() )[0] ).title, 'A' );
+	write( a, 'Original' );
+	assert.equal( records.size, 0 );
+	const fresh = recoveryEditor( records, { fresh: true } );
+	write( fresh, 'New title' );
+	const again = recoveryEditor( records, { fresh: true, id: '99' } );
+	again.fields['htl-recover'].click();
+	assert.equal( again.fields.title.value, 'New title' );
+	again.flush();
+	recoveryEditor( records, { id: '99', title: 'New title' } );
+	assert.equal( records.size, 0 );
+	write( recoveryEditor( records ), 'Discard me' );
+	const discard = recoveryEditor( records );
+	discard.fields['htl-discard'].click();
+	discard.flush();
+	assert.equal( records.size, 0 );
+	const failed = recoveryEditor( records, { full: true } );
+	write( failed, 'Still typing' );
+	assert.equal( failed.fields['htl-recovery-status'].textContent, 'Unavailable' );
+	assert.equal( failed.fields.title.value, 'Still typing' );
+} );
+
+test( 'expired and malformed local drafts never reach the editor', () => {
+	const records = new Map();
+	const editor = recoveryEditor( records );
+	editor.fields.title.value = 'Old';
+	editor.fields.title.input();
+	editor.flush();
+	const [ [ key, raw ] ] = records;
+	for ( const value of [ '{bad', JSON.stringify( { ...JSON.parse( raw ), time: Date.now() - 8 * 86400000 } ), JSON.stringify( { ...JSON.parse( raw ), html: 123 } ) ] ) {
+		records.set( key, value );
+		const reopened = recoveryEditor( records );
+		assert.equal( reopened.fields.title.value, 'Original' );
+		assert.equal( reopened.fields['htl-recover'].hidden, true );
+		assert.equal( records.size, 0 );
+	}
+} );

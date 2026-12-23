@@ -829,6 +829,16 @@
 		}
 	}
 
+	function onCodeChange( changed ) {
+		[ [ 'htl_template_html', htmlEditorInstance ], [ 'htl_template_css', cssEditorInstance ] ].forEach( function ( pair ) {
+			if ( pair[ 1 ] ) {
+				pair[ 1 ].codemirror.on( 'change', changed );
+			} else {
+				document.getElementById( pair[ 0 ] ).addEventListener( 'input', changed );
+			}
+		} );
+	}
+
 	function initHistory( currentTemplate, restoreCode ) {
 		var select = document.getElementById( 'htl-revision' );
 		if ( ! select ) {
@@ -904,11 +914,188 @@
 				timer = setTimeout( compare, 200 );
 			}
 		}
-		[ [ 'htl_template_html', htmlEditorInstance ], [ 'htl_template_css', cssEditorInstance ] ].forEach( function ( pair ) {
-			if ( pair[ 1 ] ) {
-				pair[ 1 ].codemirror.on( 'change', changed );
-			} else {
-				document.getElementById( pair[ 0 ] ).addEventListener( 'input', changed );
+		onCodeChange( changed );
+	}
+
+	function initRecovery( currentTemplate, restore ) {
+		var panel = document.getElementById( 'htl-recovery' );
+		if ( ! panel ) {
+			return;
+		}
+		var status = document.getElementById( 'htl-recovery-status' );
+		var recover = document.getElementById( 'htl-recover' );
+		var discard = document.getElementById( 'htl-discard' );
+		var initial = currentTemplate();
+		var id = panel.dataset.template;
+		var prefix = 'htl:recovery:1:' + panel.dataset.scope + ':';
+		var fresh = panel.dataset.fresh === '1';
+		var key = prefix + ( fresh ? 'new' : id );
+		var last = null;
+		var pending = null;
+		var timer;
+		var dirty = false;
+
+		function same( a, b ) {
+			return a.title === b.title && a.html === b.html && a.css === b.css;
+		}
+
+		function notice( message, canDiscard ) {
+			panel.hidden = ! message;
+			recover.hidden = ! pending;
+			discard.hidden = ! canDiscard;
+			if ( status.textContent !== message ) {
+				status.textContent = message;
+			}
+		}
+
+		function read( name ) {
+			var raw = window.localStorage.getItem( name );
+			if ( raw === null ) {
+				return null;
+			}
+			var data;
+			try {
+				data = JSON.parse( raw );
+			} catch ( error ) {
+				window.localStorage.removeItem( name );
+				return null;
+			}
+			if ( ! data || data.format !== initial.format || typeof data.title !== 'string' ||
+				typeof data.html !== 'string' || typeof data.css !== 'string' ||
+				! Number.isFinite( data.time ) || Date.now() - data.time > 7 * 86400000 ) {
+				window.localStorage.removeItem( name );
+				return null;
+			}
+			return data;
+		}
+
+		function offer( data ) {
+			last = JSON.stringify( data );
+			pending = data;
+			notice( i18nString( 'recoveryPending' ).replace( '%s', new Date( data.time ).toLocaleString() ), true );
+		}
+
+		function fail() {
+			pending = null;
+			notice( i18nString( 'recoveryError' ), false );
+		}
+
+		// A save redirects to the editor. Only matching server content confirms success.
+		try {
+			var draft = read( key );
+			if ( ! fresh && ! draft ) {
+				var previous = read( prefix + 'new' );
+				if ( previous && previous.id === id ) {
+					key = prefix + 'new';
+					draft = previous;
+				}
+			}
+			if ( draft && same( draft, initial ) ) {
+				window.localStorage.removeItem( key );
+				key = prefix + ( fresh ? 'new' : id );
+			} else if ( draft ) {
+				offer( draft );
+			}
+		} catch ( error ) {
+			fail();
+			return;
+		}
+
+		function unchanged() {
+			var raw = window.localStorage.getItem( key );
+			if ( raw === last ) {
+				return true;
+			}
+			var other = read( key );
+			if ( other ) {
+				offer( other );
+				return false;
+			}
+			last = null;
+			pending = null;
+			notice( '', false );
+			return raw === null;
+		}
+
+		function flush() {
+			clearTimeout( timer );
+			if ( ! dirty || pending ) {
+				return;
+			}
+			try {
+				if ( ! unchanged() ) {
+					return;
+				}
+				var data = currentTemplate();
+				if ( same( data, initial ) ) {
+					window.localStorage.removeItem( key );
+					last = null;
+					notice( '', false );
+				} else {
+					data.time = Date.now();
+					data.id = id;
+					var raw = JSON.stringify( data );
+					window.localStorage.setItem( key, raw );
+					last = raw;
+					notice( i18nString( 'recoverySaved' ), true );
+				}
+				dirty = false;
+			} catch ( error ) {
+				fail();
+			}
+		}
+
+		function changed() {
+			dirty = true;
+			clearTimeout( timer );
+			timer = setTimeout( flush, 600 );
+		}
+		recover.addEventListener( 'click', function () {
+			if ( ! pending || ! window.confirm( i18nString( 'recoveryConfirm' ) ) ) {
+				return;
+			}
+			try {
+				if ( ! unchanged() || ! pending ) {
+					return;
+				}
+			} catch ( error ) {
+				fail();
+				return;
+			}
+			var data = pending;
+			pending = null;
+			restore( data );
+			changed();
+			flush();
+		} );
+		discard.addEventListener( 'click', function () {
+			if ( ! window.confirm( i18nString( 'recoveryDiscard' ) ) ) {
+				return;
+			}
+			try {
+				if ( ! unchanged() ) {
+					return;
+				}
+				window.localStorage.removeItem( key );
+				last = null;
+				var resume = pending && dirty;
+				pending = null;
+				dirty = false;
+				notice( '', false );
+				if ( resume ) {
+					changed();
+				}
+			} catch ( error ) {
+				fail();
+			}
+		} );
+
+		document.getElementById( 'title' ).addEventListener( 'input', changed );
+		onCodeChange( changed );
+		window.addEventListener( 'pagehide', flush );
+		document.addEventListener( 'visibilitychange', function () {
+			if ( document.hidden ) {
+				flush();
 			}
 		} );
 	}
@@ -967,6 +1154,11 @@
 				document.getElementById( 'htl-preview-toggle' ).click();
 			}
 		}
+
+		initRecovery( currentTemplate, function ( draft ) {
+			closePreview();
+			fillEditor( draft );
+		} );
 
 		initHistory( currentTemplate, function ( revision ) {
 			closePreview();

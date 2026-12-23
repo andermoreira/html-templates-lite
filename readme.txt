@@ -134,6 +134,9 @@ Em Todos os templates, selecione os templates e use a ação em massa "Exportar 
 = Como encontrar inclusões quebradas ou templates sem uso? =
 Abra Templates HTML → Diagnóstico. Confira inclusões quebradas, ciclos, vínculos indisponíveis e templates sem referências encontradas. Use os links para editar as origens e recarregue o painel depois de salvar. A análise considera apenas referências salvas que sua conta pode acessar. Confira usos externos antes de excluir um template.
 
+= Como recuperar alterações depois de fechar a página? =
+Reabra o template no mesmo navegador, site e conta, ou use Adicionar novo para um template ainda sem salvamento. Confirme Recuperar cópia local, revise e salve. Enquanto o aviso aguarda sua escolha, a cópia automática fica pausada. O navegador guarda título, HTML e CSS em texto simples no armazenamento local. Cópias com mais de sete dias são removidas na próxima leitura. Em computadores compartilhados, descarte a cópia após salvar. A recuperação depende de o armazenamento estar disponível e não ter sido limpo.
+
 == Limitações conhecidas ==
 
 * `{{loop}}` aninhado (um loop dentro de outro) não é suportado — o bloco interno é tratado como texto e o resultado sai quebrado. Use um loop por template, ou componha trechos com `{{include}}`.
@@ -146,6 +149,7 @@ Abra Templates HTML → Diagnóstico. Confira inclusões quebradas, ciclos, vín
 == Changelog ==
 
 = Não lançado =
+* Recuperação local de título, HTML e CSS após recarregar ou fechar a página, com confirmação antes de aplicar a cópia.
 * Busca e substituição de texto em HTML ou CSS com Ctrl + F ou ⌘ + F, contagem, navegação e confirmação para substituir tudo na aba ativa.
 * Painel de diagnóstico com inclusões quebradas, ciclos, vínculos indisponíveis e templates sem referências encontradas.
 * Histórico de revisões no editor com comparação de HTML e CSS e restauração antes de salvar.

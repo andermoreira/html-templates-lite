@@ -170,6 +170,12 @@ class HTL_Metabox {
 				'previewNonce'          => wp_create_nonce( 'htl_live_preview_' . $post->ID ),
 				'customTags'            => has_filter( 'htl_template_tags' ),
 				'i18n'                  => array(
+					/* translators: %s: Local date and time. */
+					'recoveryPending' => __( 'Local copy from %s. Automatic backup is paused until you recover or discard it.', 'html-templates-lite' ),
+					'recoveryConfirm' => __( 'Replace the title, HTML and CSS in this editor with the local copy? Review the code before saving.', 'html-templates-lite' ),
+					'recoveryDiscard' => __( 'Delete this local copy? The editor and WordPress will keep their current content.', 'html-templates-lite' ),
+					'recoverySaved'   => __( 'Backed up in this browser. Save in WordPress to keep your changes.', 'html-templates-lite' ),
+					'recoveryError'   => __( 'Local backup unavailable. Save in WordPress or export JSON before leaving.', 'html-templates-lite' ),
 					/* translators: 1: Match count, 2: Active editor tab. */
 					'replaceMatches'  => __( 'Replace all matches (%1$d) in %2$s?', 'html-templates-lite' ),
 					'revisionBusy'    => __( 'Loading revision…', 'html-templates-lite' ),
@@ -391,6 +397,14 @@ class HTL_Metabox {
 		<?php endif; ?>
 
 		<div id="htl-workspace">
+			<div id="htl-recovery" hidden
+				data-scope="<?php echo esc_attr( admin_url() . ':' . get_current_user_id() ); ?>"
+				data-template="<?php echo esc_attr( $post->ID ); ?>"
+				data-fresh="<?php echo 'auto-draft' === $post->post_status ? '1' : '0'; ?>">
+				<span id="htl-recovery-status" role="status"></span>
+				<button type="button" class="button" id="htl-recover" hidden><?php esc_html_e( 'Recover local copy', 'html-templates-lite' ); ?></button>
+				<button type="button" class="button-link" id="htl-discard" hidden><?php esc_html_e( 'Discard local copy', 'html-templates-lite' ); ?></button>
+			</div>
 			<?php $this->render_starters(); ?>
 			<div id="htl-toolbar" hidden>
 				<div role="tablist" aria-label="<?php esc_attr_e( 'Template code', 'html-templates-lite' ); ?>">

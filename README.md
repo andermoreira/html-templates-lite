@@ -73,6 +73,18 @@ Abra **Templates HTML → Diagnóstico** para conferir os vínculos salvos que s
 
 A análise inclui rascunhos, pendentes, agendados, privados e publicados. A lixeira fica fora da lista de origens. O painel não modifica o conteúdo.
 
+### Recuperação local
+
+Após uma pausa de 600 ms na edição, o navegador guarda o título, o HTML e o CSS atuais em `localStorage`. O editor também tenta gravar alterações pendentes quando a aba fica oculta ou a página é fechada. Isso funciona sem conexão depois que o editor foi carregado. Uma interrupção abrupta pode perder as últimas teclas.
+
+Reabra o mesmo template no mesmo navegador, site e conta. Se ainda não tinha salvado o template pela primeira vez, abra **Adicionar novo**. Há uma única cópia local para novos templates por site e conta.
+
+- **Recuperar cópia local** pede confirmação, fecha a prévia ao vivo e preenche os campos do editor. Revise o código e salve no WordPress.
+- **Descartar cópia local** apaga a cópia após confirmação e preserva o conteúdo atual do editor. Novas edições voltam a gerar cópias.
+- Enquanto uma cópia aguarda decisão, a gravação local fica pausada. Isso também acontece quando o editor detecta uma cópia diferente gravada por outra aba. Resolva o aviso antes de continuar a editar.
+
+O editor remove a cópia quando, ao reabrir, o conteúdo salvo coincide com ela. Uma cópia com mais de sete dias é descartada na próxima leitura. O conteúdo fica em texto simples no perfil do navegador e pode ser lido por scripts da mesma origem. Em um computador compartilhado, salve e descarte as cópias antes de sair. Se o armazenamento estiver bloqueado, cheio ou for limpo, use o JSON exportado ou uma versão salva no WordPress.
+
 ### Histórico de revisões
 
 No editor, abra **Histórico de revisões** e escolha uma versão por número, data e hora. A comparação leva em conta as alterações ainda não salvas. O sinal `-` indica as linhas que sairão do editor e `+` indica as que entrarão. Os números em `@@ -3 +5 @@` indicam onde o trecho começa no editor e na revisão.

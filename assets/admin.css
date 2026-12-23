@@ -543,3 +543,16 @@ body.htl-editing { overflow: hidden; }
 	.htl-find-row label { flex-basis: 100%; }
 	.htl-find-row input[type="text"] { flex-basis: 100%; }
 }
+
+#htl-recovery {
+	display: flex;
+	align-items: center;
+	flex-wrap: wrap;
+	gap: 8px 12px;
+	padding: 8px 12px;
+	margin-bottom: 12px;
+	background: var(--htl-tint);
+	border-inline-start: 3px solid var(--htl-accent);
+}
+#htl-recovery-status { flex: 1 1 240px; }
+#htl-recovery:has(#htl-recover:not([hidden])) { background: #fcf9e8; border-color: #dba617; }

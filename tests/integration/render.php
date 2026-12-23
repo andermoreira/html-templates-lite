@@ -132,6 +132,25 @@ foreach ( array( 'htl-find-toggle', 'htl-find-bar', 'htl-find', 'htl-replacement
 		WP_CLI::error( 'Missing or duplicated search control: ' . $control );
 	}
 }
+if ( false === strpos( $editor_markup, 'id="htl-recovery"' )
+	|| false === strpos( $editor_markup, 'data-template="' . $template_id . '"' )
+	|| false === strpos( $editor_markup, 'data-fresh="0"' )
+	|| false === strpos( $editor_markup, 'id="htl-discard"' ) ) {
+	WP_CLI::error( 'Missing scoped local recovery controls.' );
+}
+$new_template = wp_insert_post(
+	array(
+		'post_type'   => HTL_Post_Type::SLUG,
+		'post_status' => 'auto-draft',
+		'post_title'  => 'Auto Draft',
+	)
+);
+ob_start();
+( new HTL_Metabox() )->render_editor( get_post( $new_template ) );
+$new_markup = ob_get_clean();
+if ( false === strpos( $new_markup, 'data-fresh="1"' ) || false === strpos( $new_markup, 'data-scope="' . esc_attr( admin_url() . ':' . get_current_user_id() ) . '"' ) ) {
+	WP_CLI::error( 'New draft recovery scope missing.' );
+}
 WP_CLI::success( 'Editor markup verified.' );
 
 $starters = new WP_HTML_Tag_Processor( $editor_markup );

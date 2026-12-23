@@ -906,3 +906,31 @@ msgstr "Substituir tudo"
 #: includes/class-htl-metabox.php
 msgid "Case-sensitive search in the active tab. Enter goes forward, Shift + Enter goes back."
 msgstr "A busca diferencia maiúsculas de minúsculas na aba ativa. Enter avança e Shift + Enter volta."
+
+#: includes/class-htl-metabox.php
+msgid "Local copy from %s. Automatic backup is paused until you recover or discard it."
+msgstr "Cópia local de %s. A cópia automática está pausada até você recuperar ou descartar esta versão."
+
+#: includes/class-htl-metabox.php
+msgid "Replace the title, HTML and CSS in this editor with the local copy? Review the code before saving."
+msgstr "Substituir o título, o HTML e o CSS atuais pela cópia local? Revise o código antes de salvar."
+
+#: includes/class-htl-metabox.php
+msgid "Delete this local copy? The editor and WordPress will keep their current content."
+msgstr "Excluir esta cópia local? O conteúdo atual do editor e do WordPress será mantido."
+
+#: includes/class-htl-metabox.php
+msgid "Backed up in this browser. Save in WordPress to keep your changes."
+msgstr "Cópia guardada neste navegador. Salve no WordPress para manter as alterações."
+
+#: includes/class-htl-metabox.php
+msgid "Local backup unavailable. Save in WordPress or export JSON before leaving."
+msgstr "Cópia local indisponível. Salve no WordPress ou exporte o JSON antes de sair."
+
+#: includes/class-htl-metabox.php
+msgid "Recover local copy"
+msgstr "Recuperar cópia local"
+
+#: includes/class-htl-metabox.php
+msgid "Discard local copy"
+msgstr "Descartar cópia local"
