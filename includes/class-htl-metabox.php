@@ -163,9 +163,17 @@ class HTL_Metabox {
 				'html'                  => $html_settings,
 				'css'                   => $css_settings,
 				'postTypesWithCategory' => $post_types_with_category,
+				'customTags'            => has_filter( 'htl_template_tags' ),
 				'i18n'                  => array(
-					'inserted'     => __( 'Inserted into the HTML, at the cursor position.', 'html-templates-lite' ),
-					'insertFailed' => __( 'Could not insert. Reload the page and try again.', 'html-templates-lite' ),
+					'fullScreen'     => __( 'Full screen', 'html-templates-lite' ),
+					'exitScreen'     => __( 'Exit full screen', 'html-templates-lite' ),
+					'nestedLoop'     => __( 'Nested loops are not supported.', 'html-templates-lite' ),
+					'brokenLoop'     => __( 'Check the opening and closing loop tags.', 'html-templates-lite' ),
+					'missingInclude' => __( 'Template unavailable for inclusion', 'html-templates-lite' ),
+					'unknownTag'     => __( 'Unrecognized tag', 'html-templates-lite' ),
+					'checkPassed'    => __( 'No issues found in the checked tags.', 'html-templates-lite' ),
+					'inserted'       => __( 'Inserted into the HTML, at the cursor position.', 'html-templates-lite' ),
+					'insertFailed'   => __( 'Could not insert. Reload the page and try again.', 'html-templates-lite' ),
 				),
 			)
 		);
@@ -247,14 +255,22 @@ class HTL_Metabox {
 			>
 				<?php esc_html_e( 'Preview template', 'html-templates-lite' ); ?>
 			</a>
-			<!-- Ação mutante via POST com nonce: como link GET, prefetchers
-				e scanners disparavam duplicações indesejadas. -->
-			<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>" style="display:inline;">
-				<input type="hidden" name="action" value="htl_duplicate_template">
-				<input type="hidden" name="template_id" value="<?php echo esc_attr( $post->ID ); ?>">
-				<?php wp_nonce_field( 'htl_duplicate_' . $post->ID ); ?>
-				<button type="submit" class="button"><?php esc_html_e( 'Save as copy', 'html-templates-lite' ); ?></button>
-			</form>
+			<button type="submit" form="htl-copy-form" class="button"><?php esc_html_e( 'Save as copy', 'html-templates-lite' ); ?></button>
+			<?php
+			// Keep the copy action and its nonce outside WordPress's post form.
+			add_action(
+				'admin_footer',
+				static function () use ( $post ) {
+					?>
+					<form id="htl-copy-form" method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>">
+						<input type="hidden" name="action" value="htl_duplicate_template">
+						<input type="hidden" name="template_id" value="<?php echo esc_attr( $post->ID ); ?>">
+						<?php wp_nonce_field( 'htl_duplicate_' . $post->ID, '_wpnonce', false ); ?>
+					</form>
+					<?php
+				}
+			);
+			?>
 			<br />
 			<span class="description">
 				<?php esc_html_e( 'The preview shows the last SAVED version — unsaved changes in the editor below do not appear in it.', 'html-templates-lite' ); ?>
@@ -282,66 +298,84 @@ class HTL_Metabox {
 			</p>
 		<?php endif; ?>
 
-		<div class="htl-editor htl-editor--html">
-			<label for="htl_template_html"><strong><?php esc_html_e( 'HTML', 'html-templates-lite' ); ?></strong></label>
-			<textarea id="htl_template_html" name="htl_template_html" rows="14"><?php echo esc_textarea( $html ); ?></textarea>
-		</div>
-
-		<div class="htl-editor htl-editor--css">
-			<label for="htl_template_css"><strong><?php esc_html_e( 'CSS', 'html-templates-lite' ); ?></strong></label>
-			<textarea id="htl_template_css" name="htl_template_css" rows="10"><?php echo esc_textarea( $css ); ?></textarea>
-		</div>
-
-		<details class="htl-loop-helper">
-			<summary><?php esc_html_e( 'Insert post list', 'html-templates-lite' ); ?></summary>
-			<fieldset>
-				<legend class="screen-reader-text"><?php esc_html_e( 'Insert post list', 'html-templates-lite' ); ?></legend>
-				<p class="description"><?php esc_html_e( 'Builds the {{loop}} block and inserts it into the HTML, at the cursor position.', 'html-templates-lite' ); ?></p>
-				<div class="htl-loop-helper__fields">
-					<label class="htl-loop-helper__field" for="htl-loop-post-type"><?php esc_html_e( 'Content type', 'html-templates-lite' ); ?>
-						<select id="htl-loop-post-type">
-							<?php foreach ( get_post_types( array( 'public' => true ), 'objects' ) as $htl_pt ) : ?>
-								<option value="<?php echo esc_attr( $htl_pt->name ); ?>"><?php echo esc_html( $htl_pt->label ); ?></option>
-							<?php endforeach; ?>
-						</select>
-					</label>
-					<label id="htl-loop-category-wrap" class="htl-loop-helper__field" for="htl-loop-category"><?php esc_html_e( 'Category', 'html-templates-lite' ); ?>
-						<select id="htl-loop-category">
-							<option value=""><?php esc_html_e( '— All —', 'html-templates-lite' ); ?></option>
-							<?php foreach ( get_categories( array( 'hide_empty' => false ) ) as $htl_cat ) : ?>
-								<option value="<?php echo esc_attr( $htl_cat->slug ); ?>"><?php echo esc_html( $htl_cat->name ); ?></option>
-							<?php endforeach; ?>
-						</select>
-					</label>
-					<label class="htl-loop-helper__field" for="htl-loop-count"><?php esc_html_e( 'Count', 'html-templates-lite' ); ?>
-						<input type="number" id="htl-loop-count" class="htl-loop-helper__count" value="5" min="1" max="50" />
-					</label>
-					<label class="htl-loop-helper__field" for="htl-loop-orderby"><?php esc_html_e( 'Order by', 'html-templates-lite' ); ?>
-						<select id="htl-loop-orderby">
-							<option value="date-desc" data-orderby="date" data-order="DESC"><?php esc_html_e( 'Date (newest first)', 'html-templates-lite' ); ?></option>
-							<option value="date-asc" data-orderby="date" data-order="ASC"><?php esc_html_e( 'Date (oldest first)', 'html-templates-lite' ); ?></option>
-							<option value="title-asc" data-orderby="title" data-order="ASC"><?php esc_html_e( 'Title (A–Z)', 'html-templates-lite' ); ?></option>
-							<option value="title-desc" data-orderby="title" data-order="DESC"><?php esc_html_e( 'Title (Z–A)', 'html-templates-lite' ); ?></option>
-							<option value="rand" data-orderby="rand"><?php esc_html_e( 'Random', 'html-templates-lite' ); ?></option>
-						</select>
-					</label>
-					<div class="htl-loop-helper__paged">
-						<label class="htl-loop-helper__paged-line">
-							<input type="checkbox" id="htl-loop-paged" />
-							<?php esc_html_e( 'Paginate this list', 'html-templates-lite' ); ?>
-						</label>
-						<p class="description"><?php esc_html_e( 'Only on home, category, tag, author or search. Also inserts {{pagination}}. Follows Settings → Reading.', 'html-templates-lite' ); ?></p>
-					</div>
+		<div id="htl-workspace">
+			<div id="htl-toolbar" hidden>
+				<div role="tablist" aria-label="<?php esc_attr_e( 'Template code', 'html-templates-lite' ); ?>">
+					<button type="button" id="htl-tab-html" role="tab" aria-controls="htl-panel-html" aria-selected="true">HTML</button>
+					<button type="button" id="htl-tab-css" role="tab" aria-controls="htl-panel-css" aria-selected="false" tabindex="-1">CSS</button>
 				</div>
-				<p>
-					<button type="button" id="htl-loop-insert" class="button"><?php esc_html_e( 'Insert list into the HTML', 'html-templates-lite' ); ?></button>
-				</p>
-			</fieldset>
-		</details>
+				<span id="htl-dirty" role="status" hidden><?php esc_html_e( 'Unsaved changes', 'html-templates-lite' ); ?></span>
+				<div class="htl-actions">
+					<button type="button" class="button" id="htl-expand" aria-pressed="false"><?php esc_html_e( 'Full screen', 'html-templates-lite' ); ?></button>
+					<button type="button" class="button button-primary" id="htl-save" aria-keyshortcuts="Control+s Meta+s"><?php esc_html_e( 'Save', 'html-templates-lite' ); ?></button>
+				</div>
+			</div>
+			<div id="htl-suggestions" role="group" aria-label="<?php esc_attr_e( 'Tag suggestions', 'html-templates-lite' ); ?>" hidden></div>
+			<div id="htl-panel-html" class="htl-editor htl-editor--html">
+				<label for="htl_template_html"><strong>HTML</strong></label>
+				<textarea id="htl_template_html" name="htl_template_html" rows="14"><?php echo esc_textarea( $html ); ?></textarea>
+			</div>
+			<div id="htl-panel-css" class="htl-editor htl-editor--css">
+				<label for="htl_template_css"><strong>CSS</strong></label>
+				<textarea id="htl_template_css" name="htl_template_css" rows="10"><?php echo esc_textarea( $css ); ?></textarea>
+			</div>
+			<div class="htl-statusbar">
+				<button type="button" class="button" id="htl-check-template"><?php esc_html_e( 'Check template', 'html-templates-lite' ); ?></button>
+				<span id="htl-template-report" role="status" aria-live="polite"></span>
+				<span class="htl-hint"><?php esc_html_e( 'Type {{ for tags', 'html-templates-lite' ); ?></span>
+			</div>
 
-		<?php $this->render_tag_reference( $post ); ?>
+			<details class="htl-loop-helper">
+				<summary><?php esc_html_e( 'Insert post list', 'html-templates-lite' ); ?></summary>
+				<fieldset>
+					<legend class="screen-reader-text"><?php esc_html_e( 'Insert post list', 'html-templates-lite' ); ?></legend>
+					<p class="description"><?php esc_html_e( 'Builds the {{loop}} block and inserts it into the HTML, at the cursor position.', 'html-templates-lite' ); ?></p>
+					<div class="htl-loop-helper__fields">
+						<label class="htl-loop-helper__field" for="htl-loop-post-type"><?php esc_html_e( 'Content type', 'html-templates-lite' ); ?>
+							<select id="htl-loop-post-type">
+								<?php foreach ( get_post_types( array( 'public' => true ), 'objects' ) as $htl_pt ) : ?>
+									<option value="<?php echo esc_attr( $htl_pt->name ); ?>"><?php echo esc_html( $htl_pt->label ); ?></option>
+								<?php endforeach; ?>
+							</select>
+						</label>
+						<label id="htl-loop-category-wrap" class="htl-loop-helper__field" for="htl-loop-category"><?php esc_html_e( 'Category', 'html-templates-lite' ); ?>
+							<select id="htl-loop-category">
+								<option value=""><?php esc_html_e( '— All —', 'html-templates-lite' ); ?></option>
+								<?php foreach ( get_categories( array( 'hide_empty' => false ) ) as $htl_cat ) : ?>
+									<option value="<?php echo esc_attr( $htl_cat->slug ); ?>"><?php echo esc_html( $htl_cat->name ); ?></option>
+								<?php endforeach; ?>
+							</select>
+						</label>
+						<label class="htl-loop-helper__field" for="htl-loop-count"><?php esc_html_e( 'Count', 'html-templates-lite' ); ?>
+							<input type="number" id="htl-loop-count" class="htl-loop-helper__count" value="5" min="1" max="50" />
+						</label>
+						<label class="htl-loop-helper__field" for="htl-loop-orderby"><?php esc_html_e( 'Order by', 'html-templates-lite' ); ?>
+							<select id="htl-loop-orderby">
+								<option value="date-desc" data-orderby="date" data-order="DESC"><?php esc_html_e( 'Date (newest first)', 'html-templates-lite' ); ?></option>
+								<option value="date-asc" data-orderby="date" data-order="ASC"><?php esc_html_e( 'Date (oldest first)', 'html-templates-lite' ); ?></option>
+								<option value="title-asc" data-orderby="title" data-order="ASC"><?php esc_html_e( 'Title (A–Z)', 'html-templates-lite' ); ?></option>
+								<option value="title-desc" data-orderby="title" data-order="DESC"><?php esc_html_e( 'Title (Z–A)', 'html-templates-lite' ); ?></option>
+								<option value="rand" data-orderby="rand"><?php esc_html_e( 'Random', 'html-templates-lite' ); ?></option>
+							</select>
+						</label>
+						<div class="htl-loop-helper__paged">
+							<label class="htl-loop-helper__paged-line">
+								<input type="checkbox" id="htl-loop-paged" />
+								<?php esc_html_e( 'Paginate this list', 'html-templates-lite' ); ?>
+							</label>
+							<p class="description"><?php esc_html_e( 'For home, category, tag, author, date or search. Inserts {{pagination}} and uses the archive page size (up to 50).', 'html-templates-lite' ); ?></p>
+						</div>
+					</div>
+					<p>
+						<button type="button" id="htl-loop-insert" class="button"><?php esc_html_e( 'Insert list into the HTML', 'html-templates-lite' ); ?></button>
+					</p>
+				</fieldset>
+			</details>
 
-		<p id="htl-insert-status" class="screen-reader-text" role="status" aria-live="polite" aria-atomic="true"></p>
+			<?php $this->render_tag_reference( $post ); ?>
+
+			<p id="htl-insert-status" class="screen-reader-text" role="status" aria-live="polite" aria-atomic="true"></p>
+		</div>
 		<?php
 	}
 

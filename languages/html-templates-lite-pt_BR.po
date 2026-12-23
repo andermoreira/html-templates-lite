@@ -196,8 +196,8 @@ msgid "Paginate this list"
 msgstr "Paginar nesta listagem"
 
 #: includes/class-htl-metabox.php
-msgid "Only on home, category, tag, author or search. Also inserts {{pagination}}. Follows Settings → Reading."
-msgstr "Só em home, categoria, tag, autor ou busca. Também insere {{pagination}}. Segue Ajustes → Leitura."
+msgid "For home, category, tag, author, date or search. Inserts {{pagination}} and uses the archive page size (up to 50)."
+msgstr "Para home, categoria, tag, autor, data ou busca. Insere {{pagination}} e usa a quantidade por página do arquivo (até 50)."
 
 #: includes/class-htl-metabox.php
 msgid "Insert list into the HTML"
@@ -518,5 +518,44 @@ msgid "Add rule"
 msgstr "Adicionar regra"
 
 #: includes/class-htl-settings.php
-msgid "Tip: inside the template, use {{loop post_type=\"post\" count=\"10\" paged=\"true\"}}...{{/loop}} to list posts — in category/tag/author/search archives, the loop automatically filters by the current item, no need to specify it. The {{pagination}} tag prints the page navigation."
-msgstr "Dica: dentro do template, use {{loop post_type=\"post\" count=\"10\" paged=\"true\"}}...{{/loop}} pra listar os posts — em arquivos de categoria/tag/autor/busca, o loop já filtra sozinho pelo item atual, sem precisar informar qual categoria/tag/autor é. A tag {{pagination}} imprime a navegação entre páginas."
+msgid "Tip: inside the template, use {{loop post_type=\"post\" paged=\"true\"}}...{{/loop}} to list posts — in category/tag/author/date/search archives, the loop automatically filters by the current item, no need to specify it. The {{pagination}} tag prints the page navigation."
+msgstr "Dica: dentro do template, use {{loop post_type=\"post\" paged=\"true\"}}...{{/loop}} pra listar os posts — em arquivos de categoria/tag/autor/data/busca, o loop já filtra sozinho pelo item atual, sem precisar informar qual categoria/tag/autor é. A tag {{pagination}} imprime a navegação entre páginas."
+
+msgid "Nested loops are not supported."
+msgstr "Não é possível usar um loop dentro de outro."
+
+msgid "Check the opening and closing loop tags."
+msgstr "Confira as tags de abertura e fechamento dos loops."
+
+msgid "Template unavailable for inclusion"
+msgstr "Template indisponível para inclusão"
+
+msgid "Unrecognized tag"
+msgstr "Tag não reconhecida"
+
+msgid "No issues found in the checked tags."
+msgstr "Nenhum problema nas tags verificadas."
+
+msgid "Check template"
+msgstr "Verificar template"
+
+msgid "Full screen"
+msgstr "Tela cheia"
+
+msgid "Exit full screen"
+msgstr "Sair da tela cheia"
+
+msgid "Save"
+msgstr "Salvar"
+
+msgid "Unsaved changes"
+msgstr "Alterações não salvas"
+
+msgid "Template code"
+msgstr "Código do template"
+
+msgid "Tag suggestions"
+msgstr "Sugestões de tags"
+
+msgid "Type {{ for tags"
+msgstr "Digite {{ para ver as tags"

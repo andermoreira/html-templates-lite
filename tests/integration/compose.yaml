@@ -1,0 +1,50 @@
+services:
+  db:
+    image: mariadb:11.4
+    environment:
+      MARIADB_DATABASE: wordpress
+      MARIADB_ALLOW_EMPTY_ROOT_PASSWORD: "yes"
+    tmpfs:
+      - /var/lib/mysql
+    healthcheck:
+      test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
+      interval: 2s
+      retries: 30
+  wordpress:
+    image: wordpress:php8.3-apache
+    environment: &database
+      WORDPRESS_DB_HOST: db
+      WORDPRESS_DB_USER: root
+      WORDPRESS_DB_PASSWORD: ""
+      WORDPRESS_DB_NAME: wordpress
+    volumes:
+      - site:/var/www/html
+    healthcheck:
+      test: ["CMD", "test", "-f", "/var/www/html/wp-config.php"]
+      interval: 2s
+      retries: 30
+  cli:
+    image: wordpress:cli-php8.3
+    user: "33:33"
+    depends_on:
+      db:
+        condition: service_healthy
+      wordpress:
+        condition: service_healthy
+    environment: *database
+    volumes:
+      - site:/var/www/html
+      - ../../dist/html-templates-lite.zip:/tmp/html-templates-lite.zip:ro
+      - ./render.php:/tmp/render.php:ro
+    entrypoint: ["sh", "-ec"]
+    command:
+      - |
+        wp core install --url=http://localhost --title=HTL --admin_user=runner --admin_email=runner@example.invalid --skip-email >/dev/null
+        wp plugin install /tmp/html-templates-lite.zip --activate
+        wp core version
+        wp --user=runner eval-file /tmp/render.php
+volumes:
+  site:
+networks:
+  default:
+    internal: true

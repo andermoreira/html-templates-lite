@@ -368,7 +368,7 @@ class HTL_Settings {
 			</form>
 
 			<p class="description">
-				<?php esc_html_e( 'Tip: inside the template, use {{loop post_type="post" count="10" paged="true"}}...{{/loop}} to list posts — in category/tag/author/search archives, the loop automatically filters by the current item, no need to specify it. The {{pagination}} tag prints the page navigation.', 'html-templates-lite' ); ?>
+				<?php esc_html_e( 'Tip: inside the template, use {{loop post_type="post" paged="true"}}...{{/loop}} to list posts — in category/tag/author/date/search archives, the loop automatically filters by the current item, no need to specify it. The {{pagination}} tag prints the page navigation.', 'html-templates-lite' ); ?>
 			</p>
 		</div>
 		<?php

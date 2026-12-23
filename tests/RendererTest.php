@@ -11,19 +11,24 @@ final class RendererTest extends TestCase {
 
 	protected function setUp(): void {
 		parent::setUp();
-		$GLOBALS['htl_test_meta']          = array();
-		$GLOBALS['htl_test_locked']        = array();
-		$GLOBALS['htl_test_items']         = array();
-		$GLOBALS['htl_test_query']         = null;
-		$GLOBALS['htl_test_loop_types']    = null;
-		$GLOBALS['htl_test_posts']         = array();
-		$GLOBALS['post']                   = null;
-		$this->renderer                    = new HTL_Renderer();
-		$GLOBALS['htl_test_options']       = array();
-		$GLOBALS['htl_test_post_types']    = array();
-		$GLOBALS['htl_test_post_statuses'] = array();
-		$GLOBALS['htl_test_conditions']    = array();
-		$GLOBALS['htl_test_taxonomies']    = array();
+		$GLOBALS['htl_test_query_vars']       = array();
+		$GLOBALS['htl_test_filters']          = array();
+		$GLOBALS['htl_test_comment_calls']    = 0;
+		$GLOBALS['htl_test_content_post']     = null;
+		$GLOBALS['htl_test_shortcode_filter'] = null;
+		$GLOBALS['htl_test_meta']             = array();
+		$GLOBALS['htl_test_locked']           = array();
+		$GLOBALS['htl_test_items']            = array();
+		$GLOBALS['htl_test_query']            = null;
+		$GLOBALS['htl_test_loop_types']       = null;
+		$GLOBALS['htl_test_posts']            = array();
+		$GLOBALS['post']                      = null;
+		$this->renderer                       = new HTL_Renderer();
+		$GLOBALS['htl_test_options']          = array();
+		$GLOBALS['htl_test_post_types']       = array();
+		$GLOBALS['htl_test_post_statuses']    = array();
+		$GLOBALS['htl_test_conditions']       = array();
+		$GLOBALS['htl_test_taxonomies']       = array();
 	}
 
 	public function test_archive_resolution_uses_specific_condition_order(): void {
@@ -116,6 +121,88 @@ final class RendererTest extends TestCase {
 		$GLOBALS['htl_test_loop_types'] = array( 'post', HTL_Post_Type::SLUG );
 		$this->invoke_private( 'resolve_loops', '{{loop}}item{{/loop}}' );
 		self::assertNull( $GLOBALS['htl_test_query'] );
+	}
+
+	public function test_title_loop_skips_unused_content_and_comments(): void {
+		$GLOBALS['htl_test_posts'][2]      = new WP_Post( 2 );
+		$GLOBALS['htl_test_items']         = array( $GLOBALS['htl_test_posts'][2] );
+		$GLOBALS['htl_test_post_types'][2] = 'post';
+		self::assertSame( 'Item 2', $this->invoke_private( 'resolve_loops', '{{loop}}{{post_title}}{{/loop}}' ) );
+		self::assertNull( $GLOBALS['htl_test_content_post'] );
+		self::assertSame( 0, $GLOBALS['htl_test_comment_calls'] );
+	}
+
+	public function test_tag_filter_still_receives_full_map(): void {
+		$GLOBALS['htl_test_items']                        = array( new WP_Post( 2 ) );
+		$GLOBALS['htl_test_post_types'][2]                = 'post';
+		$GLOBALS['htl_test_filters']['htl_template_tags'] = static function ( $tags ) {
+			$tags['{{summary}}'] = $tags['{{post_title}}'] . ' ' . $tags['{{comments_list}}'];
+			return $tags;
+		};
+		self::assertSame( 'Item 2 Comment', $this->invoke_private( 'resolve_loops', '{{loop}}{{summary}}{{/loop}}' ) );
+	}
+
+	public function test_failing_shortcode_restores_context_and_filter(): void {
+		$original        = new WP_Post( 1 );
+		$GLOBALS['post'] = $original;
+		try {
+			$this->invoke_private( 'run_shortcodes', '[throw]', new WP_Post( 2 ) );
+			self::fail( 'Expected the shortcode exception.' );
+		} catch ( RuntimeException $error ) {
+			self::assertSame( 'Shortcode failed', $error->getMessage() );
+		}
+		self::assertSame( $original, $GLOBALS['post'] );
+		self::assertNull( $GLOBALS['htl_test_shortcode_filter'] );
+	}
+
+	public function test_failing_content_filter_restores_post(): void {
+		$original                                   = new WP_Post( 1 );
+		$GLOBALS['post']                            = $original;
+		$GLOBALS['htl_test_posts'][2]               = new WP_Post( 2 );
+		$GLOBALS['htl_test_filters']['the_content'] = static function () {
+			throw new RuntimeException( 'Content failed' );
+		};
+		try {
+			$this->invoke_private( 'build_tags', 2 );
+			self::fail( 'Expected the content exception.' );
+		} catch ( RuntimeException $error ) {
+			self::assertSame( 'Content failed', $error->getMessage() );
+		}
+		self::assertSame( $original, $GLOBALS['post'] );
+	}
+
+	public function test_paged_loop_defaults_to_main_query_size_and_keeps_explicit_count(): void {
+		$GLOBALS['htl_test_query_vars'] = array(
+			'posts_per_page' => 12,
+			'paged'          => 3,
+		);
+		$this->invoke_private( 'resolve_loops', '{{loop paged="true"}}item{{/loop}}' );
+		self::assertSame( 12, $GLOBALS['htl_test_query']['posts_per_page'] );
+		self::assertSame( 3, $GLOBALS['htl_test_query']['paged'] );
+		$this->invoke_private( 'resolve_loops', '{{loop paged="true" count="7"}}item{{/loop}}' );
+		self::assertSame( 7, $GLOBALS['htl_test_query']['posts_per_page'] );
+		$GLOBALS['htl_test_query_vars']['posts_per_page'] = 100;
+		$this->invoke_private( 'resolve_loops', '{{loop paged="true"}}item{{/loop}}' );
+		self::assertSame( 50, $GLOBALS['htl_test_query']['posts_per_page'] );
+		$this->invoke_private( 'resolve_loops', '{{loop}}item{{/loop}}' );
+		self::assertSame( 5, $GLOBALS['htl_test_query']['posts_per_page'] );
+	}
+
+	public function test_date_loop_inherits_only_active_date_parts(): void {
+		$GLOBALS['htl_test_conditions']['date'] = true;
+		$GLOBALS['htl_test_query_vars']         = array(
+			'year'     => 2025,
+			'monthnum' => 4,
+			'day'      => 2,
+		);
+		$this->invoke_private( 'resolve_loops', '{{loop}}item{{/loop}}' );
+		self::assertSame( 2025, $GLOBALS['htl_test_query']['year'] ?? null );
+		self::assertSame( 4, $GLOBALS['htl_test_query']['monthnum'] );
+		self::assertSame( 2, $GLOBALS['htl_test_query']['day'] );
+		$GLOBALS['htl_test_query_vars'] = array( 'm' => '202504' );
+		$this->invoke_private( 'resolve_loops', '{{loop}}item{{/loop}}' );
+		self::assertSame( '202504', $GLOBALS['htl_test_query']['m'] );
+		self::assertArrayNotHasKey( 'day', $GLOBALS['htl_test_query'] );
 	}
 
 	private function invoke_private( string $method, ...$arguments ) {

@@ -1,19 +1,7 @@
-/**
- * Duas responsabilidades nesta tela:
- *
- *  1. Transformar os <textarea> de HTML/CSS em editores CodeMirror
- *     (usando as configurações que o WordPress já gera via
- *     wp_enqueue_code_editor() — mesmo motor do Editor de Temas nativo).
- *
- *  2. Inserir no HTML, na posição do cursor: o bloco {{loop}}, tags
- *     clicáveis, {{include:slug}} e {{menu location="..."}}.
- *
- * Se o CodeMirror não estiver disponível por algum motivo, a inserção
- * cai pra um fallback simples baseado em <textarea> puro —
- * progressive enhancement, nunca uma dependência obrigatória.
- */
+/** Enhance the native WordPress template editor, with a plain textarea fallback. */
 ( function () {
 	var htmlEditorInstance = null;
+	var cssEditorInstance = null;
 
 	function initEditors() {
 		if ( typeof window.wp === 'undefined' || ! window.wp.codeEditor || ! window.htlEditorSettings ) {
@@ -23,12 +11,12 @@
 		var htmlField = document.getElementById( 'htl_template_html' );
 		var cssField = document.getElementById( 'htl_template_css' );
 
-		if ( htmlField ) {
+		if ( htmlField && window.htlEditorSettings.html ) {
 			htmlEditorInstance = window.wp.codeEditor.initialize( htmlField, window.htlEditorSettings.html );
 		}
 
-		if ( cssField ) {
-			window.wp.codeEditor.initialize( cssField, window.htlEditorSettings.css );
+		if ( cssField && window.htlEditorSettings.css ) {
+			cssEditorInstance = window.wp.codeEditor.initialize( cssField, window.htlEditorSettings.css );
 		}
 	}
 
@@ -60,14 +48,11 @@
 		}, 20 );
 	}
 
-	/**
-	 * Insere texto no editor HTML (cursor/seleção no CodeMirror, ou
-	 * anexa no textarea se o editor nativo não carregou). selectToken,
-	 * quando informado, vira a seleção depois da inserção — usado pra
-	 * {{meta:chave}} / {{meta_url:chave}}, pra o usuário só digitar o
-	 * nome do campo.
-	 */
 	function insertAtCursor( text, selectToken ) {
+		var tab = document.getElementById( 'htl-tab-html' );
+		if ( tab ) {
+			tab.click();
+		}
 		if ( htmlEditorInstance && htmlEditorInstance.codemirror ) {
 			var cm = htmlEditorInstance.codemirror;
 			var from = cm.getCursor( 'from' );
@@ -92,7 +77,17 @@
 			return;
 		}
 
-		field.value += ( field.value ? '\n' : '' ) + text;
+		if ( field.setRangeText ) {
+			var start = field.selectionStart;
+			field.setRangeText( text, start, field.selectionEnd, 'end' );
+			if ( selectToken && text.includes( selectToken ) ) {
+				var offset = start + text.indexOf( selectToken );
+				field.setSelectionRange( offset, offset + selectToken.length );
+			}
+			field.dispatchEvent( new Event( 'input', { bubbles: true } ) );
+		} else {
+			field.value += ( field.value ? '\n' : '' ) + text;
+		}
 		field.focus();
 		announceInsert( true );
 	}
@@ -133,7 +128,11 @@
 		var sort = selectedLoopOrder();
 		var paged = checkboxIsChecked( 'htl-loop-paged' );
 
-		var attrs = 'post_type="' + postType + '" count="' + count + '" orderby="' + sort.orderby + '"';
+		var attrs = 'post_type="' + postType + '"';
+		if ( ! paged ) {
+			attrs += ' count="' + count + '"';
+		}
+		attrs += ' orderby="' + sort.orderby + '"';
 		if ( sort.order ) {
 			attrs += ' order="' + sort.order + '"';
 		}
@@ -180,6 +179,16 @@
 	}
 
 	function initLoopHelper() {
+		var paged = document.getElementById( 'htl-loop-paged' );
+		var count = document.getElementById( 'htl-loop-count' );
+		function syncCount() {
+			count.disabled = paged.checked;
+		}
+		if ( paged && count ) {
+			paged.addEventListener( 'change', syncCount );
+			syncCount();
+		}
+
 		var button = document.getElementById( 'htl-loop-insert' );
 		if ( button ) {
 			button.addEventListener( 'click', function () {
@@ -241,8 +250,256 @@
 		}
 	}
 
+	function initDiagnostics() {
+		var button = document.getElementById( 'htl-check-template' );
+		var report = document.getElementById( 'htl-template-report' );
+		var field = document.getElementById( 'htl_template_html' );
+		if ( ! button || ! report || ! field ) {
+			return;
+		}
+
+		button.addEventListener( 'click', function () {
+			var cm = htmlEditorInstance && htmlEditorInstance.codemirror;
+			var html = cm ? cm.getValue() : field.value;
+			var known = new Set();
+			var warnings = new Set();
+			var depth = 0;
+			var includes = document.getElementById( 'htl-include-template' );
+			document.querySelectorAll( '.htl-tag[data-htl-insert]' ).forEach( function ( chip ) {
+				known.add( chip.getAttribute( 'data-htl-insert' ) );
+			} );
+			if ( includes ) {
+				Array.from( includes.options ).forEach( function ( option ) {
+					known.add( '{{include:' + option.value + '}}' );
+				} );
+			}
+
+			( html.match( /\{\{[^{}]+\}\}/g ) || [] ).forEach( function ( tag ) {
+				if ( /^\{\{loop(?:\s|\})/i.test( tag ) ) {
+					if ( ++depth > 1 ) {
+						warnings.add( i18nString( 'nestedLoop' ) );
+					}
+				} else if ( tag.toLowerCase() === '{{/loop}}' ) {
+					if ( depth ) {
+						depth--;
+					} else {
+						warnings.add( i18nString( 'brokenLoop' ) );
+					}
+				} else if ( known.has( tag ) || /^\{\{(?:meta(?:_url)?:[\w-]+\}\}|menu\s)/i.test( tag ) ) {
+					return;
+				} else if ( /^\{\{include:/i.test( tag ) ) {
+					warnings.add( i18nString( 'missingInclude' ) + ' ' + tag );
+				} else if ( ! window.htlEditorSettings.customTags ) {
+					warnings.add( i18nString( 'unknownTag' ) + ' ' + tag );
+				}
+			} );
+			if ( depth ) {
+				warnings.add( i18nString( 'brokenLoop' ) );
+			}
+			report.textContent = warnings.size ? Array.from( warnings ).join( ' · ' ) : i18nString( 'checkPassed' );
+		} );
+	}
+
+	function initWorkspace() {
+		var root = document.getElementById( 'htl-workspace' );
+		if ( ! root ) {
+			return;
+		}
+		var html = document.getElementById( 'htl_template_html' );
+		var css = document.getElementById( 'htl_template_css' );
+		var htmlCM = htmlEditorInstance && htmlEditorInstance.codemirror;
+		var cssCM = cssEditorInstance && cssEditorInstance.codemirror;
+		var dirty = document.getElementById( 'htl-dirty' );
+		var expand = document.getElementById( 'htl-expand' );
+		var save = document.getElementById( 'htl-save' );
+		var suggestions = document.getElementById( 'htl-suggestions' );
+		var original = [ htmlCM ? htmlCM.getValue() : html.value, cssCM ? cssCM.getValue() : css.value ];
+		var active = 'html';
+		var expanded = false;
+		var selected = 0;
+		var tags = [];
+		document.querySelectorAll( '.htl-tag[data-htl-insert]' ).forEach( function ( chip ) {
+			tags.push( chip.getAttribute( 'data-htl-insert' ) );
+		} );
+
+		function refresh() {
+			var cm = active === 'html' ? htmlCM : cssCM;
+			if ( cm ) {
+				cm.refresh();
+			}
+		}
+
+		function switchTab( name ) {
+			active = name;
+			suggestions.hidden = true;
+			[ 'html', 'css' ].forEach( function ( key ) {
+				var tab = document.getElementById( 'htl-tab-' + key );
+				tab.tabIndex = key === active ? 0 : -1;
+				tab.setAttribute( 'aria-selected', key === active );
+				document.getElementById( 'htl-panel-' + key ).hidden = key !== active;
+			} );
+			refresh();
+		}
+		[ 'html', 'css' ].forEach( function ( key ) {
+			var tab = document.getElementById( 'htl-tab-' + key );
+			var panel = document.getElementById( 'htl-panel-' + key );
+			panel.setAttribute( 'role', 'tabpanel' );
+			panel.setAttribute( 'aria-labelledby', tab.id );
+			tab.addEventListener( 'click', function () { switchTab( key ); } );
+			tab.addEventListener( 'keydown', function ( event ) {
+				if ( [ 'ArrowLeft', 'ArrowRight', 'Home', 'End' ].includes( event.key ) ) {
+					event.preventDefault();
+					var next = event.key === 'Home' || ( event.key !== 'End' && key === 'css' ) ? 'html' : 'css';
+					document.getElementById( 'htl-tab-' + next ).focus();
+					switchTab( next );
+				}
+			} );
+		} );
+
+		function selectSuggestion( index ) {
+			selected = index;
+			Array.from( suggestions.children ).forEach( function ( button, i ) {
+				button.setAttribute( 'aria-pressed', i === selected );
+			} );
+		}
+
+		function suggest() {
+			suggestions.hidden = true;
+			if ( active !== 'html' || ( htmlCM ? htmlCM.somethingSelected() : html.selectionStart !== html.selectionEnd ) ) {
+				return;
+			}
+			var cursor = htmlCM && htmlCM.getCursor();
+			var line = htmlCM ? htmlCM.getLine( cursor.line ) : html.value;
+			var end = htmlCM ? cursor.ch : html.selectionStart;
+			var match = line.slice( 0, end ).match( /\{\{[\w:]*$/ );
+			if ( ! match ) {
+				return;
+			}
+			var start = end - match[0].length;
+			var suffix = line.slice( end ).match( /^(?:[\w:-]*\}\}|\}?)/ )[0];
+			var to = end + suffix.length;
+			var matches = tags.filter( function ( tag ) { return tag.startsWith( match[0] ); } ).slice( 0, 5 );
+			suggestions.replaceChildren();
+			matches.forEach( function ( tag ) {
+				var button = document.createElement( 'button' );
+				button.type = 'button';
+				button.textContent = tag;
+				button.addEventListener( 'mousedown', function ( event ) { event.preventDefault(); } );
+				button.addEventListener( 'click', function () {
+					suggestions.hidden = true;
+					if ( htmlCM ) {
+						htmlCM.setSelection( { line: cursor.line, ch: start }, { line: cursor.line, ch: to } );
+					} else {
+						html.selectionStart = start;
+						html.selectionEnd = to;
+					}
+					insertAtCursor( tag, tag.includes( ':chave' ) ? 'chave' : '' );
+				} );
+				suggestions.appendChild( button );
+			} );
+			selectSuggestion( 0 );
+			suggestions.hidden = ! matches.length;
+		}
+
+		function changed() {
+			dirty.hidden = original[0] === ( htmlCM ? htmlCM.getValue() : html.value ) &&
+				original[1] === ( cssCM ? cssCM.getValue() : css.value );
+			document.getElementById( 'htl-template-report' ).textContent = '';
+		}
+		if ( htmlCM ) {
+			htmlCM.on( 'change', changed );
+			htmlCM.on( 'cursorActivity', suggest );
+		} else {
+			html.addEventListener( 'input', changed );
+			html.addEventListener( 'input', suggest );
+			html.addEventListener( 'click', suggest );
+			html.addEventListener( 'keyup', function ( event ) {
+				if ( [ 'ArrowLeft', 'ArrowRight', 'Home', 'End' ].includes( event.key ) ) {
+					suggest();
+				}
+			} );
+		}
+		if ( cssCM ) {
+			cssCM.on( 'change', changed );
+		} else {
+			css.addEventListener( 'input', changed );
+		}
+
+		root.addEventListener( 'focusin', function ( event ) {
+			var panel = document.getElementById( 'htl-panel-html' );
+			if ( ! panel.contains( event.target ) && ! suggestions.contains( event.target ) ) {
+				suggestions.hidden = true;
+			}
+		} );
+
+		function toggleScreen() {
+			expanded = ! expanded;
+			root.classList.toggle( 'htl-expanded', expanded );
+			document.body.classList.toggle( 'htl-editing', expanded );
+			expand.textContent = i18nString( expanded ? 'exitScreen' : 'fullScreen' );
+			expand.setAttribute( 'aria-pressed', expanded );
+			refresh();
+			expand.focus();
+		}
+		expand.addEventListener( 'click', toggleScreen );
+		document.addEventListener( 'focusin', function ( event ) {
+			if ( expanded && ! root.contains( event.target ) && ! event.target.closest( '.CodeMirror-hints' ) ) {
+				expand.focus();
+			}
+		} );
+
+		// Use WordPress's own submit controls. Never fall back to publishing a draft.
+		var updating = [ 'publish', 'private', 'future' ].includes( fieldValue( 'original_post_status' ) );
+		var submit = document.getElementById( updating ? 'publish' : 'save-post' );
+		save.disabled = ! submit;
+		function saveTemplate() {
+			if ( submit && ! submit.disabled ) {
+				if ( htmlCM ) {
+					htmlCM.save();
+				}
+				if ( cssCM ) {
+					cssCM.save();
+				}
+				submit.click();
+			}
+		}
+		save.addEventListener( 'click', saveTemplate );
+		root.addEventListener( 'keydown', function ( event ) {
+			if ( event.isComposing || ! event.key ) {
+				return;
+			}
+			if ( ( event.ctrlKey || event.metaKey ) && ! event.altKey && ! event.shiftKey && event.key.toLowerCase() === 's' ) {
+				event.preventDefault();
+				event.stopPropagation();
+				if ( ! event.repeat ) {
+					saveTemplate();
+				}
+			} else if ( ! suggestions.hidden && ( event.target === html || ( htmlCM && htmlCM.getWrapperElement().contains( event.target ) ) ) &&
+				[ 'ArrowDown', 'ArrowUp', 'Enter', 'Escape' ].includes( event.key ) ) {
+				event.preventDefault();
+				event.stopPropagation();
+				if ( event.key === 'Escape' ) {
+					suggestions.hidden = true;
+				} else if ( event.key === 'Enter' ) {
+					suggestions.children[ selected ].click();
+				} else {
+					var count = suggestions.children.length;
+					selectSuggestion( ( selected + count + ( event.key === 'ArrowDown' ? 1 : -1 ) ) % count );
+				}
+			} else if ( expanded && event.key === 'Escape' ) {
+				event.preventDefault();
+				toggleScreen();
+			}
+		}, true );
+		document.getElementById( 'htl-toolbar' ).hidden = false;
+		switchTab( 'html' );
+		changed();
+	}
+
 	function init() {
 		initEditors();
+		initWorkspace();
+		initDiagnostics();
 		initLoopHelper();
 		initTagInsert();
 		initPickers();

@@ -1,0 +1,181 @@
+const test = require( 'node:test' );
+const assert = require( 'node:assert/strict' );
+const fs = require( 'node:fs' );
+const vm = require( 'node:vm' );
+
+test( 'paged snippets follow the archive size and preserve the manual count when toggled off', () => {
+	const events = {};
+	const fields = {
+		'htl-loop-paged': { checked: false, addEventListener( key, fn ) { events[ key ] = fn; } },
+		'htl-loop-count': { value: '7' },
+		'htl-loop-insert': { addEventListener( key, fn ) { events[ key ] = fn; } },
+		htl_template_html: { value: '', focus() {} }
+	};
+	vm.runInNewContext( fs.readFileSync( require.resolve( '../assets/admin.js' ), 'utf8' ), {
+		window: {},
+		document: { getElementById: id => fields[ id ], querySelector: () => null }
+	} );
+	fields[ 'htl-loop-paged' ].checked = true;
+	events.change?.();
+	events.click();
+	assert.match( fields.htl_template_html.value, /paged="true"/ );
+	assert.doesNotMatch( fields.htl_template_html.value, /count=/ );
+	assert.match( fields.htl_template_html.value, /{{pagination}}/ );
+	assert.equal( fields[ 'htl-loop-count' ].disabled, true );
+	fields.htl_template_html.value = '';
+	fields[ 'htl-loop-paged' ].checked = false;
+	events.change();
+	events.click();
+	assert.match( fields.htl_template_html.value, /count="7"/ );
+	assert.doesNotMatch( fields.htl_template_html.value, /paged=|{{pagination}}/ );
+	assert.equal( fields[ 'htl-loop-count' ].disabled, false );
+} );
+
+test( 'template diagnostics report structural errors and leave the source untouched', () => {
+	const report = { textContent: '' };
+	let check;
+	const fields = {
+		'htl-check-template': { addEventListener( key, handler ) { check = handler; } },
+		'htl-template-report': report,
+		'htl-include-template': { options: [ { value: 'header' } ] },
+		htl_template_html: { value: '{{loop}}{{loop}}{{/loop}}{{include:missing}}{{bad_tag}}' }
+	};
+	const settings = {
+		i18n: { nestedLoop: 'Nested', brokenLoop: 'Unbalanced', missingInclude: 'Missing', unknownTag: 'Unknown', checkPassed: 'OK' }
+	};
+	vm.runInNewContext( fs.readFileSync( require.resolve( '../assets/admin.js' ), 'utf8' ), {
+		window: { htlEditorSettings: settings },
+		document: {
+			getElementById: id => fields[ id ],
+			querySelector: () => null,
+			querySelectorAll: () => [ { getAttribute: () => '{{post_title}}' } ]
+		}
+	} );
+	const source = fields.htl_template_html.value;
+	assert.equal( typeof check, 'function' );
+	check();
+	assert.equal( fields.htl_template_html.value, source );
+	for ( const warning of [ 'Nested', 'Unbalanced', 'Missing', 'missing', 'Unknown', 'bad_tag' ] ) {
+		assert.ok( report.textContent.includes( warning ) );
+	}
+	fields.htl_template_html.value = '{{include:header}}{{loop count="2"}}{{post_title}}{{meta:price}}{{/loop}}';
+	check();
+	assert.equal( report.textContent, 'OK' );
+} );
+
+function workspace( published = false ) {
+	function element( value = '' ) {
+		const handlers = {};
+		return {
+			classList: { toggle( key, state ) { this[ key ] = state; } },
+			value, hidden: false, attributes: {}, children: [],
+			addEventListener( name, fn ) { handlers[ name ] = fn; },
+			fire( name, event = {} ) { handlers[ name ]?.( event ); },
+			click() { this.clicks = ( this.clicks || 0 ) + 1; this.fire( 'click' ); },
+			focus() {}, setAttribute( name, val ) { this.attributes[ name ] = String( val ); },
+			appendChild( node ) { this.children.push( node ); },
+			replaceChildren( ...nodes ) { this.children = nodes; },
+			setRangeText( text, from, to ) {
+				this.value = this.value.slice( 0, from ) + text + this.value.slice( to );
+				this.selectionStart = this.selectionEnd = from + text.length;
+			},
+			dispatchEvent( event ) { this.fire( event.type ); }
+		};
+	}
+	const els = {};
+	for ( const id of [ 'htl-workspace', 'htl-toolbar', 'htl-tab-html', 'htl-tab-css', 'htl-panel-html', 'htl-panel-css',
+		'htl_template_html', 'htl_template_css', 'htl-dirty', 'htl-expand', 'htl-save', 'htl-suggestions', 'htl-template-report',
+		'post', 'save-post', 'publish', 'original_post_status' ] ) {
+		els[ id ] = element();
+	}
+	els.original_post_status.value = published ? 'publish' : 'draft';
+	const doc = Object.assign( element(), {
+		body: element(),
+		getElementById: id => els[ id ], querySelector: () => null,
+		querySelectorAll: () => [ { getAttribute: () => '{{post_title}}' } ],
+		createElement: () => element()
+	} );
+	vm.runInNewContext( fs.readFileSync( require.resolve( '../assets/admin.js' ), 'utf8' ), {
+		document: doc, Event, window: { htlEditorSettings: { i18n: { unsaved: 'Modified' } } }
+	} );
+	return els;
+}
+
+test( 'editor switches tabs and tracks changes in both buffers, including undo', () => {
+	const ui = workspace();
+	assert.equal( ui['htl-panel-css'].hidden, true );
+	ui['htl-tab-css'].click();
+	assert.equal( ui['htl-panel-css'].hidden, false );
+	assert.equal( ui['htl-panel-html'].hidden, true );
+	assert.equal( ui['htl-tab-css'].attributes['aria-selected'], 'true' );
+	ui.htl_template_css.value = 'body {}';
+	ui.htl_template_css.fire( 'input' );
+	ui['htl-tab-html'].click();
+	assert.equal( ui['htl-dirty'].hidden, false );
+	ui.htl_template_css.value = '';
+	ui.htl_template_css.fire( 'input' );
+	assert.equal( ui['htl-dirty'].hidden, true );
+} );
+
+test( 'keyboard save keeps drafts unpublished and updates published templates', () => {
+	for ( const published of [ false, true ] ) {
+		const ui = workspace( published );
+		let prevented = false;
+		ui['htl-workspace'].fire( 'keydown', {
+			key: 's', ctrlKey: ! published, metaKey: published, stopPropagation() {}, preventDefault() { prevented = true; }
+		} );
+		assert.ok( prevented );
+		assert.equal( ui[ published ? 'publish' : 'save-post' ].clicks, 1 );
+		assert.equal( ui[ published ? 'save-post' : 'publish' ].clicks, undefined );
+	}
+} );
+
+test( 'completion replaces a partial tag at the caret and preserves surrounding text', () => {
+	const ui = workspace();
+	const field = ui.htl_template_html;
+	field.value = '<b>{{post_t}}</b>';
+	field.selectionStart = field.selectionEnd = 11;
+	field.fire( 'input' );
+	assert.equal( ui['htl-suggestions'].children.length, 1 );
+	ui['htl-suggestions'].children[0].click();
+	assert.equal( field.value, '<b>{{post_title}}</b>' );
+} );
+
+test( 'Escape closes suggestions before leaving full screen', () => {
+	const ui = workspace();
+	const root = ui['htl-workspace'];
+	ui['htl-expand'].click();
+	assert.equal( root.classList['htl-expanded'], true );
+	const field = ui.htl_template_html;
+	field.value = '{{';
+	field.selectionStart = field.selectionEnd = 2;
+	field.fire( 'input' );
+	const escape = { key: 'Escape', target: field, preventDefault() {}, stopPropagation() {} };
+	root.fire( 'keydown', escape );
+	assert.equal( ui['htl-suggestions'].hidden, true );
+	assert.equal( root.classList['htl-expanded'], true );
+	root.fire( 'keydown', escape );
+	assert.equal( root.classList['htl-expanded'], false );
+} );
+
+test( 'completion inside an existing tag does not duplicate the suffix', () => {
+	const ui = workspace();
+	const field = ui.htl_template_html;
+	field.value = '{{post_title}}<hr>';
+	field.selectionStart = field.selectionEnd = 8;
+	field.fire( 'input' );
+	ui['htl-suggestions'].children[0].click();
+	assert.equal( field.value, '{{post_title}}<hr>' );
+} );
+
+test( 'an open suggestion does not intercept Enter on the save button', () => {
+	const ui = workspace();
+	const field = ui.htl_template_html;
+	field.value = '{{';
+	field.selectionStart = field.selectionEnd = 2;
+	field.fire( 'input' );
+	ui['htl-workspace'].fire( 'keydown', {
+		key: 'Enter', target: ui['htl-save'], preventDefault() { assert.fail( 'Intercepted Save' ); }, stopPropagation() {}
+	} );
+	assert.equal( field.value, '{{' );
+} );

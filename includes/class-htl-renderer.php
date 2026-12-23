@@ -297,8 +297,13 @@ class HTL_Renderer {
 		$html = $this->resolve_menus( $html );
 
 		// Split authored loops before inserting any post or metadata values.
-		$page_tags = $this->build_tags( $post_id );
 		$parts     = $this->split_loops( $html );
+		$page_html = implode(
+			'
+',
+			array_filter( $parts, static fn( $index ) => 0 === $index % 2, ARRAY_FILTER_USE_KEY )
+		);
+		$page_tags = $this->build_tags( $post_id, $page_html );
 
 		foreach ( $parts as $index => $part ) {
 			$parts[ $index ] = ( 1 === $index % 2 )
@@ -376,29 +381,40 @@ class HTL_Renderer {
 	 * se isso importar, trocar por marcadores reinseridos após resolve_loops().
 	 */
 	private function run_shortcodes( $html, $context_post = null ) {
-		global $post;
+		return $this->with_post_context(
+			$context_post,
+			static function () use ( $html ) {
+				$neutralize = static function ( $output ) {
+					return self::neutralize_tags( $output );
+				};
+				add_filter( 'do_shortcode_tag', $neutralize, PHP_INT_MAX );
+				try {
+					return do_shortcode( $html );
+				} finally {
+					remove_filter( 'do_shortcode_tag', $neutralize, PHP_INT_MAX );
+				}
+			}
+		);
+	}
 
-		$original_post = $post;
-		if ( $context_post instanceof WP_Post ) {
-			$post = $context_post; // phpcs:ignore WordPress.WP.GlobalVariablesOverride
-			setup_postdata( $context_post );
+	/** Restore the caller's post even if a plugin hook throws. */
+	private function with_post_context( $context_post, callable $callback ) {
+		if ( ! ( $context_post instanceof WP_Post ) ) {
+			return $callback();
 		}
 
-		$neutralize = static function ( $output ) {
-			return self::neutralize_tags( $output );
-		};
-		add_filter( 'do_shortcode_tag', $neutralize, PHP_INT_MAX );
-		$html = do_shortcode( $html );
-		remove_filter( 'do_shortcode_tag', $neutralize, PHP_INT_MAX );
-
-		if ( $context_post instanceof WP_Post ) {
+		global $post;
+		$original_post = $post;
+		try {
+			$post = $context_post; // phpcs:ignore WordPress.WP.GlobalVariablesOverride
+			setup_postdata( $context_post );
+			return $callback();
+		} finally {
 			$post = $original_post; // phpcs:ignore WordPress.WP.GlobalVariablesOverride
 			if ( $original_post instanceof WP_Post ) {
 				setup_postdata( $original_post );
 			}
 		}
-
-		return $html;
 	}
 
 	/**
@@ -522,6 +538,12 @@ class HTL_Renderer {
 					$atts = array();
 				}
 
+				$paged = in_array( $atts['paged'] ?? '', array( 'true', '1' ), true );
+				if ( $paged && ! isset( $atts['count'] ) ) {
+					$size          = (int) get_query_var( 'posts_per_page' );
+					$atts['count'] = $size > 0 ? $size : get_option( 'posts_per_page', 5 );
+				}
+
 				$atts = wp_parse_args(
 					$atts,
 					array(
@@ -591,32 +613,21 @@ class HTL_Renderer {
 					$query_args['s'] = sanitize_text_field( $atts['s'] );
 				}
 
-				// paged="true" (ou "1"): segue a paginação da URL atual
-				// (/page/2/, /page/3/...). Destinado a templates de arquivo,
-				// onde o loop lista o mesmo conteúdo do contexto — em loops
-				// "widget" com filtros próprios não corresponde ao que ele
-				// exibe, por isso é opt-in e não default. Precisa do total
-				// de posts pra calcular as páginas, então abre mão do
-				// no_found_rows neste caso.
-				if ( in_array( (string) $atts['paged'], array( 'true', '1' ), true ) ) {
+				if ( is_date() ) {
+					foreach ( array( 'year', 'monthnum', 'day', 'm' ) as $part ) {
+						$value = get_query_var( $part );
+						if ( ! empty( $value ) ) {
+							$query_args[ $part ] = $value;
+						}
+					}
+				}
+
+				if ( $paged ) {
 					$query_args['paged']         = max( 1, (int) get_query_var( 'paged' ) );
 					$query_args['no_found_rows'] = false;
 				}
 
-				/**
-				 * Deixa devs ajustarem a consulta do loop sem editar o
-				 * plugin — por exemplo, pra filtrar por uma taxonomia
-				 * customizada, ou por ano/mês num template de arquivo de
-				 * data (que esta versão não auto-detecta sozinha):
-				 *
-				 *     add_filter( 'htl_loop_query_args', function ( $args, $atts ) {
-				 *         if ( is_date() ) {
-				 *             $args['year']     = get_query_var( 'year' );
-				 *             $args['monthnum'] = get_query_var( 'monthnum' );
-				 *         }
-				 *         return $args;
-				 *     }, 10, 2 );
-				 */
+				// Extensions can override inherited archive constraints.
 				$query_args = apply_filters( 'htl_loop_query_args', $query_args, $atts );
 
 				// Templates não podem ser listados em loop — exporia os
@@ -631,7 +642,7 @@ class HTL_Renderer {
 
 				foreach ( $query->posts as $looped_post ) {
 					$inner   = $this->run_shortcodes( $inner_template, $looped_post );
-					$tags    = array_merge( $page_tags, $this->build_tags( $looped_post->ID ) );
+					$tags    = array_merge( $page_tags, $this->build_tags( $looped_post->ID, $inner ) );
 					$output .= $this->replace_tags( $inner, $tags, $looped_post->ID );
 				}
 
@@ -796,7 +807,7 @@ class HTL_Renderer {
 	 *         return $tags;
 	 *     }, 10, 2 );
 	 */
-	private function build_tags( $post_id ) {
+	private function build_tags( $post_id, $html = null ) {
 		if ( ! $post_id ) {
 			$tags = apply_filters(
 				'htl_template_tags',
@@ -815,62 +826,42 @@ class HTL_Renderer {
 			return is_array( $tags ) ? $tags : array();
 		}
 
-		global $post;
+		return $this->with_post_context(
+			get_post( $post_id ),
+			function () use ( $post_id, $html ) {
+				$locked    = post_password_required( $post_id );
+				$resolvers = array(
+					'{{post_title}}'      => fn() => get_the_title( $post_id ),
+					'{{post_content}}'    => fn() => $locked
+						? get_the_password_form( $post_id )
+						: apply_filters( 'the_content', get_post_field( 'post_content', $post_id ) ),
+					'{{post_excerpt}}'    => fn() => get_the_excerpt( $post_id ),
+					'{{post_date}}'       => fn() => get_the_date( '', $post_id ),
+					'{{post_author}}'     => fn() => get_the_author_meta( 'display_name', (int) get_post_field( 'post_author', $post_id ) ),
+					'{{post_categories}}' => fn() => get_the_category_list( ', ', '', $post_id ),
+					'{{post_tags}}'       => fn() => get_the_tag_list( '', ', ', '', $post_id ),
+					'{{featured_image}}'  => fn() => (string) get_the_post_thumbnail_url( $post_id, 'full' ),
+					'{{permalink}}'       => fn() => get_permalink( $post_id ),
+					'{{comment_form}}'    => fn() => $locked ? '' : $this->render_comment_form( $post_id ),
+					'{{comments_list}}'   => fn() => $locked ? '' : $this->render_comments_list( $post_id ),
+					'{{site_title}}'      => fn() => get_bloginfo( 'name' ),
+					'{{site_tagline}}'    => fn() => get_bloginfo( 'description' ),
+					'{{current_year}}'    => fn() => wp_date( 'Y' ),
+				);
 
-		$original_post = $post; // Guarda o post global atual pra restaurar depois.
-		$context_post  = get_post( $post_id );
+				// Extensions can derive custom tags from any built-in value.
+				$all  = null === $html || has_filter( 'htl_template_tags' );
+				$tags = array();
+				foreach ( $resolvers as $key => $resolve ) {
+					if ( $all || false !== strpos( $html, $key ) ) {
+						$tags[ $key ] = $resolve();
+					}
+				}
 
-		if ( $context_post ) {
-			$post = $context_post; // phpcs:ignore WordPress.WP.GlobalVariablesOverride
-			// Alguns plugins que filtram 'the_content' (por exemplo, pra
-			// processar shortcodes) esperam encontrar o post certo no
-			// global $post, em vez de usar só o argumento do filtro.
-			// setup_postdata() garante isso — importante sobretudo
-			// dentro de um {{loop}}, onde $post_id muda a cada iteração
-			// e é diferente da página que está sendo visitada.
-			setup_postdata( $context_post );
-		}
-
-		// Posts protegidos por senha: o conteúdo nunca é exposto — mostra
-		// o formulário de senha nativo, mesmo comportamento de
-		// the_content() no loop do core. O contexto singular já é filtrado
-		// antes (render_page()), mas dentro de um {{loop}} cada post
-		// precisa da checagem própria — get_post_field() ignora a senha.
-		$locked       = post_password_required( $post_id );
-		$post_content = $locked
-			? get_the_password_form( $post_id )
-			: apply_filters( 'the_content', get_post_field( 'post_content', $post_id ) );
-
-		$tags = apply_filters(
-			'htl_template_tags',
-			array(
-				'{{post_title}}'      => get_the_title( $post_id ),
-				'{{post_content}}'    => $post_content,
-				'{{post_excerpt}}'    => get_the_excerpt( $post_id ),
-				'{{post_date}}'       => get_the_date( '', $post_id ),
-				'{{post_author}}'     => get_the_author_meta( 'display_name', (int) get_post_field( 'post_author', $post_id ) ),
-				'{{post_categories}}' => get_the_category_list( ', ', '', $post_id ),
-				'{{post_tags}}'       => get_the_tag_list( '', ', ', '', $post_id ),
-				'{{featured_image}}'  => (string) get_the_post_thumbnail_url( $post_id, 'full' ),
-				'{{permalink}}'       => get_permalink( $post_id ),
-				'{{comment_form}}'    => $locked ? '' : $this->render_comment_form( $post_id ),
-				'{{comments_list}}'   => $locked ? '' : $this->render_comments_list( $post_id ),
-				'{{site_title}}'      => get_bloginfo( 'name' ),
-				'{{site_tagline}}'    => get_bloginfo( 'description' ),
-				'{{current_year}}'    => wp_date( 'Y' ),
-			),
-			$post_id
+				$tags = apply_filters( 'htl_template_tags', $tags, $post_id );
+				return is_array( $tags ) ? $tags : array();
+			}
 		);
-
-		// Restaura o post global pro que estava antes de mexermos nele —
-		// essencial quando este método roda várias vezes dentro de um
-		// {{loop}}, pra não "vazar" o post errado pro resto do template.
-		$post = $original_post; // phpcs:ignore WordPress.WP.GlobalVariablesOverride
-		if ( $original_post instanceof WP_Post ) {
-			setup_postdata( $original_post );
-		}
-
-		return is_array( $tags ) ? $tags : array();
 	}
 
 	/**

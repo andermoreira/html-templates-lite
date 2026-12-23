@@ -15,10 +15,20 @@ require_once __DIR__ . '/class-wp-post.php';
 require_once __DIR__ . '/class-wp-query.php';
 
 function add_action() {}
-function add_filter() {}
+function add_filter( $hook, $callback ) {
+	if ( 'do_shortcode_tag' === $hook ) {
+		$GLOBALS['htl_test_shortcode_filter'] = $callback;
+	}
+}
+function has_filter( $hook ) {
+	return ! empty( $GLOBALS['htl_test_filters'][ $hook ] );
+}
 function apply_filters( $hook, $value ) {
 	if ( 'htl_loop_query_args' === $hook && isset( $GLOBALS['htl_test_loop_types'] ) ) {
 		$value['post_type'] = $GLOBALS['htl_test_loop_types'];
+	}
+	if ( has_filter( $hook ) ) {
+		return $GLOBALS['htl_test_filters'][ $hook ]( $value );
 	}
 	if ( 'the_content' === $hook ) {
 		$GLOBALS['htl_test_content_post'] = $GLOBALS['post'];
@@ -36,7 +46,7 @@ function get_post_field( $field, $id ) {
 	return '';
 }
 function get_the_title( $id ) {
-	return '';
+	return 'Item ' . $id;
 }
 function get_the_excerpt( $id ) {
 	return '';
@@ -66,6 +76,7 @@ function post_type_supports( $type, $feature ) {
 	return 'post' === $type && 'comments' === $feature;
 }
 function get_comments( $args ) {
+	++$GLOBALS['htl_test_comment_calls'];
 	return array( 'Comment' );
 }
 function wp_list_comments( $args, $comments ) {
@@ -87,8 +98,15 @@ function get_edit_post_link( $id, $context ) {
 function wp_safe_redirect( $location ) {
 	throw new UnexpectedValueException( esc_html( $location ) );
 }
-function remove_filter() {}
+function remove_filter( $hook, $callback ) {
+	if ( 'do_shortcode_tag' === $hook && $GLOBALS['htl_test_shortcode_filter'] === $callback ) {
+		$GLOBALS['htl_test_shortcode_filter'] = null;
+	}
+}
 function do_shortcode( $html ) {
+	if ( '[throw]' === $html ) {
+		throw new RuntimeException( 'Shortcode failed' );
+	}
 	return $html;
 }
 function has_nav_menu( $location ) {
@@ -97,7 +115,19 @@ function has_nav_menu( $location ) {
 function wp_nav_menu( $args ) {
 	return '<ul><li>{{post_title}}</li></ul>';
 }
+function get_query_var( $name, $fallback = '' ) {
+	return $GLOBALS['htl_test_query_vars'][ $name ] ?? $fallback;
+}
 function shortcode_parse_atts( $text ) {
+	if ( 'paged="true"' === $text ) {
+		return array( 'paged' => 'true' );
+	}
+	if ( 'paged="true" count="7"' === $text ) {
+		return array(
+			'paged' => 'true',
+			'count' => '7',
+		);
+	}
 	return 'location="primary"' === $text ? array( 'location' => 'primary' ) : array();
 }
 function wp_parse_args( $args, $defaults ) {

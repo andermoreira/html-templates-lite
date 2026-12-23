@@ -41,10 +41,22 @@ O resto do site continua normal, com o tema de sempre. Se um template for exclu�
 
 ### Editor do template
 
-Abaixo dos campos HTML/CSS, dois painéis recolhíveis:
+Use as abas **HTML** e **CSS** para alternar entre os códigos. **Tela cheia** amplia o editor e mantém as ferramentas de inserção disponíveis. O aviso **Alterações não salvas** acompanha os dois campos e desaparece ao desfazer as alterações.
+
+| Atalho | Ação |
+|---|---|
+| `Ctrl + S` ou `⌘ + S` | Salva pelo WordPress com o foco no editor. Rascunhos continuam como rascunhos. |
+| `{{` | Mostra até cinco sugestões de tags no HTML. Continue digitando para filtrar. |
+| `↑` / `↓` e `Enter` | Seleciona e insere uma sugestão. |
+| `Esc` | Dispensa as sugestões ou sai da tela cheia. |
+| `←` / `→` | Alterna entre HTML e CSS quando a aba está em foco. |
+
+A pré-visualização e a cópia usam a última versão salva. Abaixo do código ficam dois painéis recolhíveis.
 
 - **Inserir lista de posts** — escolhe tipo, categoria (some se o tipo não tiver essa taxonomia), quantidade, ordenação (data mais recente/antiga, título A–Z/Z–A, aleatório) e paginação. O botão insere o bloco `{{loop}}` na posição do cursor; com paginação marcada, insere também `{{pagination}}`.
 - **Tags do template** — clique numa tag para inseri-la no cursor. As tags estão agrupadas por contexto (site, post, campo, arquivo). `{{include}}` lista os outros templates publicados; `{{menu}}` lista os locais de menu do tema. Em `{{meta:chave}}`, o editor seleciona `chave` para você só digitar o nome do campo.
+
+Use **Verificar template** para encontrar loops aninhados ou sem fechamento, inclusões indisponíveis e tags desconhecidas no HTML atual. A verificação não altera o código nem impede o salvamento. Quando há filtros de tags personalizados, ela omite os avisos de tags desconhecidas.
 
 Isso não é um page builder: o destino continua sendo HTML. Os painéis só poupam memorizar a sintaxe.
 
@@ -94,18 +106,20 @@ Isso não é um page builder: o destino continua sendo HTML. Os painéis só pou
 {{/loop}}
 ```
 
-Atributos aceitos: `post_type`, `category`, `tag`, `author`, `s` (busca), `count` (máx. 50), `orderby`, `order`. Em template de categoria/tag/autor/busca, o atributo correspondente é preenchido automaticamente com o contexto atual da URL quando omitido.
+Atributos aceitos: `post_type`, `category`, `tag`, `author`, `s` (busca), `count` (máx. 50), `orderby`, `order`. Em templates de categoria, tag, autor e busca, o loop usa o filtro da URL quando o atributo é omitido. Em arquivos de data, ele segue o ano, o mês e o dia da URL, inclusive no formato compacto `?m=202504`.
 
 ### Paginação
 
 Em templates de arquivo, adicione `paged="true"` ao `{{loop}}` e coloque `{{pagination}}` onde a navegação deve aparecer:
 
 ```html
-{{loop post_type="post" count="10" paged="true"}}
+{{loop post_type="post" paged="true"}}
   <article>...</article>
 {{/loop}}
 {{pagination}}
 ```
+
+Ao marcar a paginação, o editor desativa o campo de quantidade e omite `count`. Assim, o loop acompanha o tamanho da página da consulta principal, até 50 posts. Templates com `count` explícito continuam usando o valor informado.
 
 O `{{pagination}}` usa a consulta principal do WordPress — o número de páginas segue Ajustes → Leitura ("No máximo X posts por página"). Em contextos com uma página só, a tag simplesmente não imprime nada. A navegação sai com a classe `htl-pagination` para você estilizar no CSS do template.
 
@@ -155,12 +169,9 @@ add_filter( 'htl_template_tags', function ( $tags, $post_id ) {
     return $tags;
 }, 10, 2 );
 
-// Ajustar a consulta de um {{loop}} (ex.: filtro por ano/mês em arquivo de data).
+// Exclude sticky posts from the top of the list.
 add_filter( 'htl_loop_query_args', function ( $args, $atts ) {
-    if ( is_date() ) {
-        $args['year']     = get_query_var( 'year' );
-        $args['monthnum'] = get_query_var( 'monthnum' );
-    }
+    $args['ignore_sticky_posts'] = true;
     return $args;
 }, 10, 2 );
 
@@ -182,11 +193,19 @@ O plugin imprime o HTML e o CSS do template sem `esc_html`/`wp_kses` na exibiç�
 ## Limitações conhecidas
 
 - `{{loop}}` aninhado (um loop dentro de outro) não é suportado — o bloco interno é tratado como texto e o resultado sai quebrado. Use um loop por template, ou componha trechos com `{{include}}`.
-- A tag `{{pagination}}` reflete a consulta principal do WordPress; alinhe o `count` do loop com Ajustes → Leitura pra lista e a navegação coincidirem.
+- A tag `{{pagination}}` reflete a consulta principal do WordPress; omita `count` ou alinhe seu valor com Ajustes → Leitura pra lista e a navegação coincidirem.
 - `paged="true"` só faz sentido quando o loop lista o mesmo conteúdo do contexto atual (template de arquivo); num loop com filtros próprios, a paginação da URL não corresponde ao que ele exibe.
-- Cada `{{loop}}` tem teto de 50 posts por página (proteção de servidor). Atributos de consulta avançados (taxonomias customizadas, ano/mês) ficam disponíveis via o filtro `htl_loop_query_args`.
+- Cada `{{loop}}` tem teto de 50 posts por página (proteção de servidor). Atributos de consulta avançados (taxonomias customizadas) ficam disponíveis via o filtro `htl_loop_query_args`.
 - `{{meta:chave}}` não expõe campos protegidos (`is_protected_meta`, incluindo todo prefixo `_`) nem valores complexos (arrays), e a saída é sempre escapada (`esc_html`; `esc_url` na variante `{{meta_url:chave}}`). Meta de post com senha nunca sai — nem dentro de `{{loop}}`. A resolução roda só no HTML autoriado do template: post content contendo o literal `{{meta:x}}` não injeta resolução.
 - Assets são enviados por FTP/gerenciador de arquivos — o plugin não faz upload, para não criar superfície de ataque. Se o slug do template mudar, a pasta muda junto (mova os arquivos).
+
+## Testes e distribuição
+
+Rode `python3 scripts/package.py` para gerar `dist/html-templates-lite.zip`. O pacote inclui as versões locais dos arquivos de produção rastreados pelo Git. Valide com `sh tests/package.sh dist/html-templates-lite.zip`.
+
+Com as dependências do Composer instaladas, rode `composer test` e `node --test tests/admin.test.cjs`. Para testar com WordPress e MariaDB, rode `sh tests/integration/run.sh` com Docker Compose, Python 3 e `unzip`. O teste gera o ZIP, instala o plugin em um site temporário em rede interna, sem publicar portas, e remove os contêineres e o volume ao terminar.
+
+A renderização calcula as tags de post usadas pelo template. Quando há um filtro `htl_template_tags`, ele continua recebendo o mapa completo para poder criar tags derivadas.
 
 ## Links
 

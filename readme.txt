@@ -39,7 +39,7 @@ A maioria dos construtores visuais (Elementor, Divi, Bricks, Oxygen) resolve "fu
 * Histórico de revisão nativo do WordPress no HTML/CSS de cada template (a partir do WP 6.4).
 * Tela em Ferramentas → Templates HTML Lite listando quem usa template e qual.
 * Tela de Ajustes (em Templates HTML → Ajustes) pra escolher um template pra home, arquivo de categoria/tag/autor/data, busca e 404 — situações sem um post individual pra guardar essa escolha.
-* Dentro de um template de arquivo, o `{{loop}}` filtra sozinho pela categoria/tag/autor/busca atual quando você não especifica isso manualmente — o mesmo template de categoria serve pra todas as categorias.
+* Dentro de um template de arquivo, o `{{loop}}` filtra sozinho pela categoria/tag/autor/data/busca atual quando você não especifica isso manualmente — o mesmo template de categoria serve pra todas as categorias.
 * Tags extras pra templates de arquivo: `{{archive_title}}`, `{{archive_description}}`, `{{search_query}}`.
 * Dois filtros para desenvolvedores estenderem sem editar o plugin: `htl_supported_post_types` e `htl_template_tags`.
 
@@ -117,7 +117,7 @@ Sim, a partir da 0.5.0. Vá em Templates HTML → Ajustes e escolha um template 
 Não — dentro de um `{{loop}}`, se você não informar o atributo `category`, ele é preenchido sozinho com a categoria da URL atual (o mesmo vale pra `tag`, `author` e `s`/busca). Um valor que você escrever explicitamente sempre tem prioridade sobre esse preenchimento automático.
 
 = Como paginar um template de categoria/arquivo? =
-No formulário **Inserir lista de posts**, marque **Paginar nesta listagem** — ou adicione `paged="true"` no bloco `{{loop}}` — e coloque `{{pagination}}` onde a navegação deve aparecer. Na /page/2/, /3/... o loop passa a listar os posts seguintes em vez de repetir os primeiros. O número de páginas segue Ajustes → Leitura ("No máximo X posts por página"). Marque paginação só em home, categoria, tag, autor ou busca.
+No formulário **Inserir lista de posts**, marque **Paginar nesta listagem** — ou adicione `paged="true"` no bloco `{{loop}}` — e coloque `{{pagination}}` onde a navegação deve aparecer. Na /page/2/, /3/... o loop passa a listar os posts seguintes em vez de repetir os primeiros. O número de páginas segue Ajustes → Leitura ("No máximo X posts por página"). O editor omite `count` ao paginar para seguir a consulta principal, até 50 posts. Use em home, categoria, tag, autor, data ou busca.
 
 = Como uso os arquivos (css/js/fonts/imagens) de um template pronto? =
 Salve o template uma vez: o plugin cria a pasta `uploads/htl-templates/{slug}/` e mostra o caminho na tela de edição. Envie os arquivos por FTP ou pelo gerenciador de arquivos do host e referencie com `{{assets_url}}` — ex.: `<link rel="stylesheet" href="{{assets_url}}/css/main.css">`. Atenção: se o slug do template mudar, a pasta muda junto (os arquivos precisam ser movidos).
@@ -128,15 +128,22 @@ Em Templates HTML → Ajustes, seção "Posts e páginas por regra": escolha o t
 == Limitações conhecidas ==
 
 * `{{loop}}` aninhado (um loop dentro de outro) não é suportado — o bloco interno é tratado como texto e o resultado sai quebrado. Use um loop por template, ou componha trechos com `{{include}}`.
-* A tag `{{pagination}}` reflete a consulta principal do WordPress: o número de páginas segue Ajustes → Leitura ("No máximo X posts por página"). Alinhe o `count` do loop com esse valor pra lista e a navegação coincidirem.
+* A tag `{{pagination}}` reflete a consulta principal do WordPress: o número de páginas segue Ajustes → Leitura ("No máximo X posts por página"). Omita ou alinhe o `count` do loop com esse valor pra lista e a navegação coincidirem.
 * `paged="true"` só faz sentido quando o loop lista o mesmo conteúdo do contexto atual (template de arquivo). Num loop com filtros próprios (ex.: `category="destaques"` numa página de categoria), a paginação da URL não corresponde ao que ele exibe.
-* Cada `{{loop}}` tem teto de 50 posts por página (proteção de servidor). Alguns atributos de consulta avançados (taxonomias customizadas, ano/mês) ficam disponíveis só via o filtro `htl_loop_query_args`.
+* Cada `{{loop}}` tem teto de 50 posts por página (proteção de servidor). Alguns atributos de consulta avançados (taxonomias customizadas) ficam disponíveis só via o filtro `htl_loop_query_args`.
 * `{{meta:chave}}` não expõe campos protegidos (`is_protected_meta`, incluindo todo prefixo `_`) nem valores complexos (arrays), e a saída é sempre escapada (`esc_html`; `esc_url` na variante `{{meta_url:chave}}`). Meta de post protegido por senha nunca sai — nem dentro de `{{loop}}`. A resolução roda só no HTML autoriado do template: um post cujo conteúdo contenha o literal `{{meta:x}}` não injeta resolução.
 * Assets do template são enviados por FTP/gerenciador de arquivos — o plugin não faz upload, pra não criar superfície de ataque.
 
 == Changelog ==
 
 = Não lançado =
+
+* O editor ganhou abas HTML e CSS, tela cheia, indicador de alterações e sugestões ao digitar `{{`. Use Ctrl + S ou ⌘ + S para salvar.
+* O botão Salvar como cópia usa um formulário separado do formulário de edição.
+
+* O editor verifica tags, inclusões e loops antes de salvar, quando solicitado.
+* Loops paginados sem `count` seguem o tamanho da consulta principal até 50 posts. Arquivos por data respeitam ano, mês e dia.
+* O plugin evita calcular tags de post sem uso e restaura o post original quando filtros e shortcodes lançam exceções.
 
 * `{{loop}}`: o atributo `orderby` agora é validado contra uma whitelist (date, title, rand, menu_order, modified, comment_count, ID) — valor não reconhecido cai em `date`, em vez de repassar string arbitrária ao WP_Query.
 * Tela Ferramentas → Templates HTML Lite: aviso quando a lista atinge o teto de itens exibidos, em vez de omitir os demais em silêncio.
