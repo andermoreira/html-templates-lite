@@ -20,6 +20,7 @@ A maioria dos construtores visuais (Elementor, Divi, Bricks, Oxygen) resolve "fu
 
 = O que o plugin faz =
 
+* Comece com página em branco, artigo, landing page, listagem de posts, busca, página 404, cabeçalho ou rodapé. Escolha um modelo, personalize o código e revise antes de salvar.
 * Um custom post type "Template HTML" onde você escreve o HTML e o CSS uma vez.
 * Em qualquer post/página, um `<select>` escolhe qual template usar — o mesmo template pode ser reaproveitado em quantas páginas quiser.
 * Um template pode incluir outro com `{{include:slug-do-template}}` (ex.: um "header" e um "footer" reusáveis, incluídos dentro de vários templates de página), com proteção contra loops de inclusão.
@@ -137,6 +138,7 @@ Em Templates HTML → Ajustes, seção "Posts e páginas por regra": escolha o t
 == Changelog ==
 
 = Não lançado =
+* Oito modelos iniciais editáveis, prévia de arquivo genérico e tag `{{home_url}}` para links à página inicial.
 * A coluna Usado por mostra vínculos manuais, inclusões, arquivos e regras. O painel pede confirmação ao enviar templates referenciados para a lixeira.
 * Categorias exclusivas de templates e cópia rápida em rascunho pela listagem.
 * Importação e exportação de título, HTML e CSS em JSON pelo editor.

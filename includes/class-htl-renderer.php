@@ -269,6 +269,7 @@ class HTL_Renderer {
 			wp_send_json_error( null, 403 );
 		}
 
+		$archive    = isset( $_POST['context_id'] ) && 'archive' === $_POST['context_id'];
 		$context_id = isset( $_POST['context_id'] ) ? absint( $_POST['context_id'] ) : 0;
 		if ( $context_id && ( ! is_post_publicly_viewable( $context_id ) || ! current_user_can( 'read_post', $context_id ) ) ) {
 			wp_send_json_error( null, 403 );
@@ -277,14 +278,16 @@ class HTL_Renderer {
 			wp_send_json_error( null, 400 );
 		}
 
-		$html       = wp_unslash( $_POST['html'] ); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Requires unfiltered_html and returns JSON for an isolated frame.
-		$css        = wp_strip_all_tags( wp_unslash( $_POST['css'] ) );
-		$context_id = $context_id ? $context_id : $template_id;
+		$html = wp_unslash( $_POST['html'] ); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Requires unfiltered_html and returns JSON for an isolated frame.
+		$css  = wp_strip_all_tags( wp_unslash( $_POST['css'] ) );
+		if ( ! $archive && ! $context_id ) {
+			$context_id = $template_id;
+		}
 		nocache_headers();
 		ob_start();
 		try {
 			$this->with_post_context(
-				get_post( $context_id ),
+				$context_id ? get_post( $context_id ) : null,
 				function () use ( $context_id, $template_id, $html, $css ) {
 					$this->render_page( $context_id, $template_id, $html, $css );
 				}
@@ -855,6 +858,7 @@ class HTL_Renderer {
 					'{{archive_description}}' => get_the_archive_description(),
 					'{{search_query}}'        => get_search_query(),
 					'{{pagination}}'          => $this->render_pagination(),
+					'{{home_url}}'            => esc_url( home_url( '/' ) ),
 					'{{site_title}}'          => get_bloginfo( 'name' ),
 					'{{site_tagline}}'        => get_bloginfo( 'description' ),
 					'{{current_year}}'        => wp_date( 'Y' ),
@@ -883,6 +887,7 @@ class HTL_Renderer {
 					'{{permalink}}'       => fn() => get_permalink( $post_id ),
 					'{{comment_form}}'    => fn() => $locked ? '' : $this->render_comment_form( $post_id ),
 					'{{comments_list}}'   => fn() => $locked ? '' : $this->render_comments_list( $post_id ),
+					'{{home_url}}'        => fn() => esc_url( home_url( '/' ) ),
 					'{{site_title}}'      => fn() => get_bloginfo( 'name' ),
 					'{{site_tagline}}'    => fn() => get_bloginfo( 'description' ),
 					'{{current_year}}'    => fn() => wp_date( 'Y' ),

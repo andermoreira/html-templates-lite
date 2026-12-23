@@ -668,6 +668,51 @@
 			}
 		}
 
+		function fillEditor( data ) {
+			update( title, null, data.title );
+			update( html, htmlCM, data.html );
+			update( css, cssCM, data.css );
+			var prompt = document.getElementById( 'title-prompt-text' );
+			if ( prompt ) {
+				prompt.style.visibility = data.title ? 'hidden' : 'visible';
+			}
+		}
+
+		var library = document.getElementById( 'htl-starters' );
+		if ( library ) {
+			library.hidden = false;
+			var initial = currentTemplate();
+			library.open = ! initial.html && ! initial.css;
+			document.getElementById( 'htl-use-starter' ).addEventListener( 'click', function () {
+				var choice = library.querySelector( 'input:checked' );
+				if ( ! choice ) {
+					return;
+				}
+				var current = currentTemplate();
+				if ( ( current.html || current.css ) && ! window.confirm( i18nString( 'replaceStarter' ) ) ) {
+					return;
+				}
+
+				var model = JSON.parse( choice.dataset.starter );
+				var context = document.getElementById( 'htl-preview-context' );
+				if ( [ 'archive', 'search', '404' ].includes( choice.value ) ) {
+					context.value = 'archive';
+				} else if ( context.value === 'archive' ) {
+					context.value = '0';
+				}
+				model.title = current.title || ( choice.value === 'blank' ? '' : model.title );
+				fillEditor( model );
+				library.open = false;
+				var tab = document.getElementById( 'htl-tab-html' );
+				if ( tab ) {
+					tab.click();
+					tab.focus();
+				}
+				status.textContent = '';
+				document.getElementById( 'htl-starter-status' ).textContent = i18nString( 'starterApplied' );
+			} );
+		}
+
 		download.addEventListener( 'click', function () {
 			var data = currentTemplate();
 			var blob = new Blob( [ JSON.stringify( data, null, 2 ) ], { type: 'application/json' } );
@@ -707,13 +752,7 @@
 			if ( preview && ! preview.hidden ) {
 				document.getElementById( 'htl-preview-toggle' ).click();
 			}
-			update( title, null, data.title );
-			update( html, htmlCM, data.html );
-			update( css, cssCM, data.css );
-			var prompt = document.getElementById( 'title-prompt-text' );
-			if ( prompt ) {
-				prompt.style.visibility = data.title ? 'hidden' : 'visible';
-			}
+			fillEditor( data );
 			status.textContent = i18nString( 'imported' );
 		} );
 	}

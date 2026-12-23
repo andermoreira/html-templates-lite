@@ -167,6 +167,8 @@ class HTL_Metabox {
 				'previewNonce'          => wp_create_nonce( 'htl_live_preview_' . $post->ID ),
 				'customTags'            => has_filter( 'htl_template_tags' ),
 				'i18n'                  => array(
+					'starterApplied' => __( 'Starter applied. Review the code before saving.', 'html-templates-lite' ),
+					'replaceStarter' => __( 'Replace the current HTML and CSS with this starter? Your title will be kept.', 'html-templates-lite' ),
 					'trashWarning'   => HTL_Admin_List::trash_warning(),
 					'invalidFile'    => __( 'Invalid template JSON. Choose a file exported by HTML Templates Lite.', 'html-templates-lite' ),
 					'replaceCode'    => __( 'Replace the title, HTML and CSS in this editor? Unsaved edits will be lost.', 'html-templates-lite' ),
@@ -309,6 +311,7 @@ class HTL_Metabox {
 		<?php endif; ?>
 
 		<div id="htl-workspace">
+			<?php $this->render_starters(); ?>
 			<div id="htl-toolbar" hidden>
 				<div role="tablist" aria-label="<?php esc_attr_e( 'Template code', 'html-templates-lite' ); ?>">
 					<button type="button" id="htl-tab-html" role="tab" aria-controls="htl-panel-html" aria-selected="true">HTML</button>
@@ -404,6 +407,110 @@ class HTL_Metabox {
 		<?php
 	}
 
+	/** Starter code stays editable and does not create posts or dependencies. */
+	private function render_starters() {
+		$home     = '<a href="{{home_url}}">{{site_title}}</a>';
+		$base     = ".htl-page { box-sizing: border-box; margin: auto; padding: clamp(1rem, 5vw, 5rem); color: #182f32; font: 1.1rem/1.65 system-ui, sans-serif; overflow-wrap: anywhere; }\n"
+			. ".htl-page h1 { font: 600 clamp(2.2rem, 6vw, 5rem)/1.06 Georgia, serif; letter-spacing: -.035em; margin: .5em 0; }\n"
+			. ".htl-page a { color: #12675e; text-underline-offset: .2em; }\n"
+			. ".htl-page img { max-width: 100%; height: auto; }\n";
+		$listing  = <<<'HTML'
+  <section class="htl-results">
+    {{loop paged="true"}}
+    <article>
+      <small>{{post_date}}</small>
+      <h2><a href="{{permalink}}">{{post_title}}</a></h2>
+      {{post_excerpt}}
+    </article>
+    {{/loop}}
+  </section>
+  {{pagination}}
+</main>
+HTML;
+		$list_css = $base . ".htl-page { max-width: 76rem; }\n"
+			. ".htl-results { display: grid; gap: 2rem; margin: 2rem 0; }\n"
+			. ".htl-results article { border-top: 2px solid #12675e; padding-top: 1rem; }\n"
+			. ".htl-results h2 { margin: .35em 0; line-height: 1.2; }\n";
+		$search   = esc_html__( 'Search', 'html-templates-lite' );
+		$models   = array(
+			'blank'   => array(
+				'title' => __( 'Blank page', 'html-templates-lite' ),
+				'html'  => '',
+				'css'   => '',
+			),
+			'article' => array(
+				'title' => __( 'Blog article', 'html-templates-lite' ),
+				'html'  => '<article class="htl-page htl-article">' . "\n  " . $home . "\n"
+					. "  <h1>{{post_title}}</h1>\n  <p>{{post_author}} · {{post_date}}</p>\n"
+					. "  <div>{{post_content}}</div>\n  {{post_categories}}\n</article>",
+				'css'   => $base . ".htl-article { max-width: 54rem; }\n.htl-article > p { color: #536769; border-bottom: 1px solid #cad8d6; padding-bottom: 1.5rem; }",
+			),
+			'landing' => array(
+				'title' => __( 'Landing page', 'html-templates-lite' ),
+				'html'  => '<main class="htl-page htl-landing">' . "\n"
+					. '  <header>' . "\n    " . $home . "\n    <h1>{{post_title}}</h1>\n    <p>{{site_tagline}}</p>\n"
+					. '    <a href="#content">' . esc_html__( 'Learn more', 'html-templates-lite' ) . " ↓</a>\n  </header>\n"
+					. '  <section id="content">{{post_content}}</section>' . "\n</main>",
+				'css'   => $base . ".htl-landing { padding: 0; }\n.htl-landing header { background: #133f3b; color: white; text-align: center; padding: 12vh 6vw; }\n"
+					. ".htl-landing header a { color: #def4ae; }\n.htl-landing header a:last-child { display: inline-block; margin-top: 1rem; padding: .6em 1.3em; border: 1px solid; border-radius: 2em; text-decoration: none; }\n"
+					. '.htl-landing section { max-width: 62rem; margin: auto; padding: 3rem 6vw; }',
+			),
+			'archive' => array(
+				'title' => __( 'Post listing', 'html-templates-lite' ),
+				'html'  => '<main class="htl-page">' . "\n  " . $home . "\n  <h1>{{archive_title}}</h1>\n  {{archive_description}}\n" . $listing,
+				'css'   => $list_css . '.htl-results { grid-template-columns: repeat(auto-fit, minmax(min(100%, 18rem), 1fr)); }',
+			),
+			'search'  => array(
+				'title' => __( 'Search results', 'html-templates-lite' ),
+				'html'  => '<main class="htl-page">' . "\n  " . $home . "\n  <h1>" . esc_html__( 'Search results', 'html-templates-lite' ) . "</h1>\n"
+					. '  <form action="{{home_url}}" method="get" role="search">' . "\n"
+					. '    <label>' . $search . ' <input type="search" name="s" value="{{search_query}}"></label>' . "\n"
+					. '    <button type="submit">' . $search . "</button>\n  </form>\n" . $listing,
+				'css'   => $list_css . ".htl-page { max-width: 58rem; }\n.htl-page form { display: flex; flex-wrap: wrap; gap: .5rem; align-items: end; }\n"
+					. ".htl-page label { flex: 1 1 15rem; min-width: 0; }\n.htl-page input, .htl-page button { font: inherit; padding: .5rem; border: 1px solid #12675e; }\n"
+					. ".htl-page input { width: 100%; box-sizing: border-box; }\n.htl-page button { background: #12675e; color: white; cursor: pointer; }",
+			),
+			'404'     => array(
+				'title' => __( '404 page', 'html-templates-lite' ),
+				'html'  => '<main class="htl-page htl-missing">' . "\n  <strong>404</strong>\n  <h1>" . esc_html__( 'Page not found', 'html-templates-lite' ) . "</h1>\n"
+					. '  <a href="{{home_url}}">← ' . esc_html__( 'Back to home', 'html-templates-lite' ) . "</a>\n</main>",
+				'css'   => $base . ".htl-missing { text-align: center; background: #fcf5e8; min-height: 100vh; display: grid; place-content: center; }\n"
+					. '.htl-missing strong { font: bold clamp(5rem, 18vw, 12rem)/1 Georgia, serif; color: #a54021; }',
+			),
+			'header'  => array(
+				'title' => __( 'Site header', 'html-templates-lite' ),
+				'html'  => '<header class="htl-masthead">' . "\n  " . $home . "\n  <span>{{site_tagline}}</span>\n</header>",
+				'css'   => ".htl-masthead { padding: 1.5rem 5vw; display: flex; flex-wrap: wrap; gap: 1rem; align-items: center; justify-content: space-between; border-bottom: 1px solid #cad8d6; color: #536769; font: 1rem system-ui; }\n"
+					. '.htl-masthead a { font: bold 1.6rem Georgia, serif; color: #133f3b; text-decoration: none; }',
+			),
+			'footer'  => array(
+				'title' => __( 'Site footer', 'html-templates-lite' ),
+				'html'  => '<footer class="htl-colophon">' . "\n  © {{current_year}} " . $home . "\n</footer>",
+				'css'   => ".htl-colophon { padding: 2.5rem 5vw; color: white; background: #133f3b; font: 1rem system-ui; }\n.htl-colophon a { color: inherit; }",
+			),
+		);
+		?>
+		<details id="htl-starters" hidden>
+			<summary><?php esc_html_e( 'Starter templates', 'html-templates-lite' ); ?></summary>
+			<fieldset>
+				<legend class="screen-reader-text"><?php esc_html_e( 'Choose a starter', 'html-templates-lite' ); ?></legend>
+				<div class="htl-models">
+					<?php foreach ( $models as $key => $model ) : ?>
+						<label>
+							<input type="radio" name="htl_starter" value="<?php echo esc_attr( $key ); ?>" data-starter="<?php echo esc_attr( wp_json_encode( $model, JSON_HEX_AMP | JSON_HEX_TAG ) ); ?>" <?php checked( 'article', $key ); ?>>
+							<span class="htl-sample htl-sample--<?php echo esc_attr( $key ); ?>" aria-hidden="true"></span>
+							<?php echo esc_html( $model['title'] ); ?>
+						</label>
+					<?php endforeach; ?>
+				</div>
+				<button type="button" class="button button-primary" id="htl-use-starter"><?php esc_html_e( 'Use starter', 'html-templates-lite' ); ?></button>
+				<span class="description"><?php esc_html_e( 'Review the HTML and CSS before saving.', 'html-templates-lite' ); ?></span>
+			</fieldset>
+		</details>
+		<span id="htl-starter-status" class="screen-reader-text" role="status"></span>
+		<?php
+	}
+
 	/** Provide recent public content for the live preview. */
 	private function render_preview_panel() {
 		$items = get_posts(
@@ -419,6 +526,7 @@ class HTL_Metabox {
 			<div class="htl-preview-controls">
 				<select id="htl-preview-context" aria-label="<?php esc_attr_e( 'Preview content', 'html-templates-lite' ); ?>">
 					<option value="0"><?php esc_html_e( 'Current template', 'html-templates-lite' ); ?></option>
+					<option value="archive"><?php esc_html_e( 'Generic archive', 'html-templates-lite' ); ?></option>
 					<?php foreach ( $items as $item ) : ?>
 						<?php if ( is_post_publicly_viewable( $item ) && current_user_can( 'read_post', $item->ID ) ) : ?>
 							<option value="<?php echo esc_attr( $item->ID ); ?>"><?php echo esc_html( get_the_title( $item ) . ' (#' . $item->ID . ')' ); ?></option>
@@ -460,6 +568,7 @@ class HTL_Metabox {
 					<p class="htl-tag-reference__group-title"><?php esc_html_e( 'Site (any template)', 'html-templates-lite' ); ?></p>
 					<ul class="htl-tag-reference__list">
 						<?php
+						$this->render_tag_chip( '{{home_url}}', __( 'Homepage URL', 'html-templates-lite' ) );
 						$this->render_tag_chip( '{{site_title}}', __( 'Site name', 'html-templates-lite' ) );
 						$this->render_tag_chip( '{{site_tagline}}', __( 'Site tagline', 'html-templates-lite' ) );
 						$this->render_tag_chip( '{{current_year}}', __( 'Current year', 'html-templates-lite' ) );

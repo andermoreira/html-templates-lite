@@ -126,6 +126,40 @@ if ( false === strpos( $editor_markup, 'id="htl-workspace"' ) ) {
 }
 WP_CLI::success( 'Editor markup verified.' );
 
+$starters = new WP_HTML_Tag_Processor( $editor_markup );
+$models   = array();
+while ( $starters->next_tag( 'input' ) ) {
+	$encoded = $starters->get_attribute( 'data-starter' );
+	if ( ! is_string( $encoded ) ) {
+		continue;
+	}
+	$model = json_decode( $encoded, true );
+	$key   = $starters->get_attribute( 'value' );
+	if ( empty( $model['title'] ) || ! is_string( $model['html'] ) || ! is_string( $model['css'] ) ) {
+		WP_CLI::error( 'Invalid starter template.' );
+	}
+	$models[ $key ] = $model;
+}
+$expected_tags = array(
+	'blank'   => '',
+	'article' => '{{post_content}}',
+	'landing' => '{{post_title}}',
+	'archive' => '{{pagination}}',
+	'search'  => '{{search_query}}',
+	'404'     => '{{home_url}}',
+	'header'  => '{{site_title}}',
+	'footer'  => '{{current_year}}',
+);
+foreach ( $expected_tags as $key => $expected_tag ) {
+	if ( ! isset( $models[ $key ] ) || ( $expected_tag && false === strpos( $models[ $key ]['html'], $expected_tag ) ) ) {
+		WP_CLI::error( 'Starter missing its required markup: ' . $key );
+	}
+}
+if ( '' !== $models['blank']['html'] || '' !== $models['blank']['css'] ) {
+	WP_CLI::error( 'Blank starter must clear both buffers.' );
+}
+WP_CLI::success( 'Starter library verified.' );
+
 $admin_id = get_current_user_id();
 // Exercise the same hooks that populate the native template list.
 if ( ! taxonomy_exists( 'htl_group' ) || ! is_object_in_taxonomy( HTL_Post_Type::SLUG, 'htl_group' ) ) {
@@ -238,11 +272,11 @@ add_filter(
 		};
 	}
 );
-$request_preview = static function ( $nonce, $context ) use ( $template_id ) {
+$request_preview = static function ( $nonce, $context, $source = null ) use ( $template_id ) {
 	$_POST    = array(
 		'template_id' => $template_id,
 		'context_id'  => $context,
-		'html'        => '<main>Unsaved {{post_title}}</main>',
+		'html'        => $source ?? '<main>Unsaved {{post_title}}</main>',
 		'css'         => 'main { color: blue; }',
 		'nonce'       => $nonce,
 	);
@@ -262,6 +296,14 @@ $response        = $request_preview( $preview_nonce, $item_id );
 if ( empty( $response['success'] ) || false === strpos( $response['data'], '<main>Unsaved Integration item</main>' )
 	|| false === strpos( $response['data'], 'main { color: blue; }' ) || ! $matches_template() ) {
 	WP_CLI::error( 'Unsaved preview content, CSS, context or persistence mismatch.' );
+}
+foreach ( $models as $key => $model ) {
+	$context = in_array( $key, array( 'search', 'archive', 404 ), true ) ? 'archive' : $item_id;
+	$result  = $request_preview( $preview_nonce, $context, $model['html'] );
+	if ( empty( $result['success'] ) || preg_match( '/\{\{[a-z_]+\}\}/', $result['data'] )
+		|| ( 'header' === $key && false === strpos( $result['data'], 'href="' . esc_url( home_url( '/' ) ) . '"' ) ) ) {
+		WP_CLI::error( 'Unresolved starter in preview: ' . $key );
+	}
 }
 $invalid = $request_preview( 'invalid', $item_id );
 if ( false !== ( $invalid['success'] ?? null ) ) {

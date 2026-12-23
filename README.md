@@ -39,6 +39,17 @@ O resto do site continua normal, com o tema de sempre. Se um template for exclu�
 
 ## Uso
 
+### Começar com um modelo
+
+Em **Templates HTML → Adicionar novo**, abra **Modelos iniciais**, selecione uma miniatura e clique em **Usar modelo**. A biblioteca abre automaticamente quando o HTML e o CSS estão vazios. O modelo preenche o editor sem salvar nem publicar. Se já houver código, o editor pede confirmação antes de substituí-lo. O título que você digitou é preservado.
+
+| Modelo | Como usar |
+|---|---|
+| Página em branco | Comece do zero ou limpe os dois campos de código. |
+| Artigo de blog e landing page | Selecione um conteúdo real na prévia e vincule o template ao post ou página desejada. |
+| Lista de posts, resultados de busca e página 404 | Confira o layout em **Arquivo genérico**. Depois de publicar o template, selecione-o em **Ajustes** para a condição desejada. |
+| Cabeçalho e rodapé | Publique cada parte separadamente e insira `{{include:slug}}` no template principal usando o slug publicado. |
+
 ### Gerenciar templates
 
 Em **Templates HTML → Todos os templates**, abra os grupos da coluna **Usado por** para ver os links de edição. O painel de publicação do editor também mostra essas referências.
@@ -71,7 +82,7 @@ Use as abas **HTML** e **CSS** para alternar entre os códigos. **Tela cheia** a
 
 Ative **Prévia ao vivo** para ver o HTML e o CSS atuais sem salvar. Selecione o próprio template ou um dos 30 conteúdos publicados mais recentes dos tipos compatíveis, sem senha. Escolha **Computador** (1280 px), **Tablet** (768 px) ou **Celular** (390 px). A prévia fica ao lado do código em telas largas e abaixo dele quando falta espaço.
 
-Enquanto a prévia estiver aberta, uma pausa de 550 ms na digitação envia os campos ao WordPress para renderizar tags, inclusões e shortcodes. A prévia usa o contexto de um post individual. O quadro bloqueia scripts e envio de formulários. Para verificar interações e o resultado no site, salve e use **Abrir versão salva**. **Salvar como cópia** também usa a última versão salva.
+Enquanto a prévia estiver aberta, uma pausa de 550 ms na digitação envia os campos ao WordPress para renderizar tags, inclusões e shortcodes. O contexto **Arquivo genérico** permite testar tags de arquivo sem um post individual. A busca, os filtros e a paginação da URL específica devem ser conferidos no site. O quadro bloqueia scripts e envio de formulários. Para verificar interações e o resultado no site, salve e use **Abrir versão salva**. **Salvar como cópia** também usa a última versão salva.
 
 Abaixo do código ficam dois painéis recolhíveis.
 
@@ -101,6 +112,7 @@ Isso não é um page builder: o destino continua sendo HTML. Os painéis só pou
 | `{{comments_list}}` | Comentários aprovados (marcação nativa) | Post |
 | `{{assets_url}}` | URL da pasta de assets do template | Sempre |
 | `{{menu location="primary"}}` | Menu nativo (`<ul>` sem wrapper) | Sempre |
+| `{{home_url}}` | URL da página inicial do site | Sempre |
 | `{{site_title}}` | Nome do site | Sempre |
 | `{{site_tagline}}` | Descrição do site | Sempre |
 | `{{current_year}}` | Ano atual localizado | Sempre |

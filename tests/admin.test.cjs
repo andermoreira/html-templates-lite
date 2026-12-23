@@ -290,3 +290,42 @@ test( 'trash warning covers referenced rows and bulk selections only', () => {
 	handlers.submit( { preventDefault() {}, stopImmediatePropagation() {} } );
 	assert.equal( prompts, 2 );
 } );
+
+test( 'starters preserve the title, confirm replacement and never save automatically', () => {
+	let apply;
+	let allow = false;
+	const choice = { value: 'article', dataset: { starter: JSON.stringify( { title: 'Article', html: '<article>{{post_content}}</article>', css: 'article {}' } ) } };
+	const fields = {
+		'htl-import': { addEventListener() {} },
+		'htl-export': { addEventListener() {} },
+		'htl-starters': { open: true, querySelector: () => choice },
+		'htl-use-starter': { addEventListener( key, fn ) { apply = fn; } },
+		'htl-starter-status': {},
+		'htl-transfer-status': {},
+		'htl-preview-context': { value: '13' },
+		'htl-preview-panel': { hidden: true },
+		title: { value: 'My title', dispatchEvent() {} },
+		htl_template_html: { value: '', dispatchEvent() {} },
+		htl_template_css: { value: '', dispatchEvent() {} }
+	};
+	vm.runInNewContext( fs.readFileSync( require.resolve( '../assets/admin.js' ), 'utf8' ), {
+		document: { getElementById: id => fields[ id ], querySelector: () => null },
+		Event, window: { confirm: () => allow, htlEditorSettings: { i18n: { starterApplied: 'Applied' } } }
+	} );
+	assert.equal( typeof apply, 'function' );
+	apply();
+	assert.equal( fields.title.value, 'My title' );
+	assert.equal( fields.htl_template_html.value, '<article>{{post_content}}</article>' );
+	assert.equal( fields.htl_template_css.value, 'article {}' );
+	assert.equal( fields['htl-starters'].open, false );
+	assert.equal( fields['htl-preview-context'].value, '13' );
+	choice.value = 'archive';
+	choice.dataset.starter = JSON.stringify( { title: 'Archive', html: '{{archive_title}}', css: '' } );
+	apply();
+	assert.equal( fields.htl_template_css.value, 'article {}' );
+	allow = true;
+	apply();
+	assert.equal( fields.htl_template_css.value, '' );
+	assert.equal( fields['htl-preview-context'].value, 'archive' );
+	assert.equal( fields['htl-starter-status'].textContent, 'Applied' );
+} );

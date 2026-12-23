@@ -142,6 +142,12 @@ function get_search_query( $escape = true ) {
 function sanitize_text_field( $text ) {
 	return trim( $text );
 }
+function home_url( $path ) {
+	return 'https://example.test/blog' . $path;
+}
+function esc_url( $url ) {
+	return esc_html( $url );
+}
 function esc_html( $text ) {
 	return htmlspecialchars( $text, ENT_QUOTES, 'UTF-8' );
 }

@@ -637,3 +637,60 @@ msgstr "Exportar JSON"
 
 msgid "Could not read template categories."
 msgstr "Não foi possível consultar as categorias do template."
+
+msgid "Starter templates"
+msgstr "Modelos iniciais"
+
+msgid "Choose a starter"
+msgstr "Escolha um modelo"
+
+msgid "Use starter"
+msgstr "Usar modelo"
+
+msgid "Review the HTML and CSS before saving."
+msgstr "Confira o HTML e o CSS antes de salvar."
+
+msgid "Starter applied. Review the code before saving."
+msgstr "Modelo aplicado. Confira o código antes de salvar."
+
+msgid "Replace the current HTML and CSS with this starter? Your title will be kept."
+msgstr "Substituir o HTML e o CSS atuais por este modelo? O título será mantido."
+
+msgid "Blank page"
+msgstr "Página em branco"
+
+msgid "Blog article"
+msgstr "Artigo de blog"
+
+msgid "Landing page"
+msgstr "Landing page"
+
+msgid "Post listing"
+msgstr "Lista de posts"
+
+msgid "Search"
+msgstr "Buscar"
+
+msgid "404 page"
+msgstr "Página 404"
+
+msgid "Site header"
+msgstr "Cabeçalho"
+
+msgid "Site footer"
+msgstr "Rodapé"
+
+msgid "Learn more"
+msgstr "Saiba mais"
+
+msgid "Page not found"
+msgstr "Página não encontrada"
+
+msgid "Back to home"
+msgstr "Voltar ao início"
+
+msgid "Homepage URL"
+msgstr "URL da página inicial"
+
+msgid "Generic archive"
+msgstr "Arquivo genérico"
