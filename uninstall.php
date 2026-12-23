@@ -46,3 +46,20 @@ delete_option( 'htl_archive_templates' );
 // conteúdo). As pastas de assets em uploads/htl-templates/ são
 // deliberadamente mantidas: são arquivos do usuário.
 delete_option( 'htl_singular_rules' );
+
+// Remove only the plugin's private taxonomy, never the site's categories.
+if ( ! taxonomy_exists( 'htl_group' ) ) {
+	register_taxonomy( 'htl_group', 'htl_template', array( 'public' => false ) );
+}
+$htl_groups = get_terms(
+	array(
+		'taxonomy'   => 'htl_group',
+		'hide_empty' => false,
+		'fields'     => 'ids',
+	)
+);
+if ( ! is_wp_error( $htl_groups ) ) {
+	foreach ( $htl_groups as $htl_group ) {
+		wp_delete_term( $htl_group, 'htl_group' );
+	}
+}

@@ -86,6 +86,9 @@ function get_the_password_form( $id ) {
 	return 'Password form';
 }
 function check_admin_referer( $action ) {}
+function wp_get_post_terms( $id, $taxonomy_name, $args ) {
+	return array();
+}
 function wp_insert_post( $post, $wp_error ) {
 	return 13;
 }

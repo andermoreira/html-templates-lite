@@ -225,3 +225,68 @@ test( 'live preview uses unsaved values, resizes locally and ignores stale respo
 	ui['htl-preview-toggle'].click();
 	assert.equal( panel.hidden, true );
 } );
+
+test( 'JSON import validates the format and never saves or replaces existing work silently', async () => {
+	const listeners = {};
+	const fields = {
+		'htl-import': { addEventListener( key, fn ) { listeners.import = fn; } },
+		'htl-export': { addEventListener( key, fn ) { listeners.export = fn; } },
+		'htl-transfer-status': {},
+		title: { value: '', dispatchEvent() {} },
+		htl_template_html: { value: '', dispatchEvent() {} },
+		htl_template_css: { value: '', dispatchEvent() {} }
+	};
+	let blob;
+	vm.runInNewContext( fs.readFileSync( require.resolve( '../assets/admin.js' ), 'utf8' ), {
+		document: {
+			getElementById: id => fields[ id ], querySelector: () => null,
+			createElement: () => ( { click() {} } )
+		},
+		Event, Blob, setTimeout,
+		URL: { createObjectURL( value ) { blob = value; return 'blob:test'; }, revokeObjectURL() {} },
+		window: { confirm: () => false, htlEditorSettings: { i18n: { invalidFile: 'Invalid' } } }
+	} );
+	const load = async data => {
+		fields['htl-import'].files = [ { text: async () => JSON.stringify( data ) } ];
+		await listeners.import();
+	};
+	const data = { format: 'html-templates-lite/1', title: 'Example', html: '<input pattern="\\d+">', css: 'body {}' };
+	assert.equal( typeof listeners.import, 'function' );
+	await load( { ...data, format: 'other' } );
+	assert.equal( fields.htl_template_html.value, '' );
+	assert.equal( fields['htl-transfer-status'].textContent, 'Invalid' );
+	await load( data );
+	assert.equal( fields.htl_template_html.value, data.html );
+	assert.equal( fields.htl_template_css.value, data.css );
+	assert.equal( fields.title.value, data.title );
+	await load( { ...data, html: 'Overwrite' } );
+	listeners.export();
+	assert.deepEqual( JSON.parse( await blob.text() ), data );
+} );
+
+test( 'trash warning covers referenced rows and bulk selections only', () => {
+	const handlers = {};
+	const reference = { querySelector: () => ( {} ) };
+	const ordinary = { querySelector: () => null };
+	const list = { addEventListener( key, fn ) { handlers[ key ] = fn; } };
+	let prompts = 0;
+	vm.runInNewContext( fs.readFileSync( require.resolve( '../assets/admin.js' ), 'utf8' ), {
+		document: {
+			getElementById: id => id === 'posts-filter' ? list : null, querySelector: () => null
+		},
+		window: { confirm() { prompts++; return false; }, htlEditorSettings: { i18n: { trashWarning: 'In use' } } }
+	} );
+	assert.equal( typeof handlers.click, 'function' );
+	function remove( row ) {
+		let cancelled = false;
+		const link = { closest: () => row };
+		handlers.click( { target: { closest: () => link }, preventDefault() { cancelled = true; }, stopImmediatePropagation() {} } );
+		return cancelled;
+	}
+	assert.equal( remove( ordinary ), false );
+	assert.equal( remove( reference ), true );
+	list.querySelector = () => ( {} );
+	list.elements = { action: { value: 'trash' }, action2: { value: '-1' } };
+	handlers.submit( { preventDefault() {}, stopImmediatePropagation() {} } );
+	assert.equal( prompts, 2 );
+} );

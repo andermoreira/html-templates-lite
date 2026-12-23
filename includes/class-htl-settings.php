@@ -129,7 +129,7 @@ class HTL_Settings {
 	 * (callback), senão a linha é descartada aqui, pra não oferecer na
 	 * tela uma condição que o renderer nunca vai saber resolver.
 	 */
-	private function get_conditions() {
+	public static function get_conditions() {
 		$labels = apply_filters(
 			'htl_archive_condition_labels',
 			array(
@@ -162,7 +162,7 @@ class HTL_Settings {
 			return $clean;
 		}
 
-		foreach ( array_keys( $this->get_conditions() ) as $key ) {
+		foreach ( array_keys( self::get_conditions() ) as $key ) {
 			$template_id = isset( $value[ $key ] ) ? absint( $value[ $key ] ) : 0;
 
 			if ( $template_id && HTL_Post_Type::SLUG === get_post_type( $template_id ) ) {
@@ -316,7 +316,7 @@ class HTL_Settings {
 			<form method="post" action="options.php">
 				<?php settings_fields( self::SETTINGS_KEY ); ?>
 				<table class="form-table" role="presentation">
-					<?php foreach ( $this->get_conditions() as $key => $label ) : ?>
+					<?php foreach ( self::get_conditions() as $key => $label ) : ?>
 						<tr>
 							<th scope="row">
 								<label for="htl-archive-<?php echo esc_attr( $key ); ?>"><?php echo esc_html( $label ); ?></label>

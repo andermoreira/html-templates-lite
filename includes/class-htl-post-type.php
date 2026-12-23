@@ -13,7 +13,8 @@ defined( 'ABSPATH' ) || exit;
 
 class HTL_Post_Type {
 
-	const SLUG = 'htl_template';
+	const SLUG  = 'htl_template';
+	const GROUP = 'htl_group';
 
 	/**
 	 * Todas as capabilities que o WordPress passa a gerar pra este CPT
@@ -80,6 +81,25 @@ class HTL_Post_Type {
 				// como restringir só um dos dois.
 				'capability_type' => array( 'htl_template', 'htl_templates' ),
 				'map_meta_cap'    => true,
+			)
+		);
+		register_taxonomy(
+			self::GROUP,
+			self::SLUG,
+			array(
+				'label'             => __( 'Template categories', 'html-templates-lite' ),
+				'hierarchical'      => true,
+				'public'            => false,
+				'show_ui'           => true,
+				'show_admin_column' => true,
+				'rewrite'           => false,
+				'query_var'         => self::GROUP,
+				'capabilities'      => array(
+					'manage_terms' => 'edit_htl_templates',
+					'edit_terms'   => 'edit_htl_templates',
+					'delete_terms' => 'edit_htl_templates',
+					'assign_terms' => 'edit_htl_templates',
+				),
 			)
 		);
 	}

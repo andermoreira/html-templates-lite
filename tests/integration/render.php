@@ -126,6 +126,102 @@ if ( false === strpos( $editor_markup, 'id="htl-workspace"' ) ) {
 }
 WP_CLI::success( 'Editor markup verified.' );
 
+$admin_id = get_current_user_id();
+// Exercise the same hooks that populate the native template list.
+if ( ! taxonomy_exists( 'htl_group' ) || ! is_object_in_taxonomy( HTL_Post_Type::SLUG, 'htl_group' ) ) {
+	WP_CLI::error( 'Missing private template categories.' );
+}
+$htl_taxonomy = get_taxonomy( 'htl_group' );
+if ( $htl_taxonomy->public || user_can( $author_id, $htl_taxonomy->cap->assign_terms ) || ! current_user_can( $htl_taxonomy->cap->manage_terms ) ) {
+	WP_CLI::error( 'Unexpected template category permissions.' );
+}
+$columns = apply_filters( 'manage_htl_template_posts_columns', array( 'title' => 'Title' ) );
+if ( ! isset( $columns['htl_usage'] ) ) {
+	WP_CLI::error( 'Missing template usage column.' );
+}
+$parent_id = wp_insert_post(
+	array(
+		'post_type'   => HTL_Post_Type::SLUG,
+		'post_status' => 'publish',
+		'post_title'  => 'Including template',
+	)
+);
+$slug      = get_post_field( 'post_name', $template_id );
+update_post_meta( $parent_id, HTL_Metabox::META_HTML, '{{include:' . $slug . '}}{{include:' . $slug . '}}' );
+update_post_meta( $item_id, HTL_Metabox::META_TEMPLATE_ID, $template_id );
+update_option( HTL_Settings::OPTION_KEY, array( 'home' => $template_id ) );
+update_option(
+	HTL_Settings::RULES_KEY,
+	array(
+		array(
+			'post_type'   => 'post',
+			'category'    => 'stories',
+			'template_id' => $template_id,
+		),
+	)
+);
+$render_usage = static function ( $id ) {
+	ob_start();
+	do_action( 'manage_htl_template_posts_custom_column', 'htl_usage', $id );
+	return ob_get_clean();
+};
+$usage        = $render_usage( $template_id );
+foreach ( array( 'Integration item', 'Including template', 'stories', 'Homepage', 'data-htl-referenced', 'post=' . $item_id ) as $expected ) {
+	if ( false === strpos( $usage, $expected ) ) {
+		WP_CLI::error( 'Missing usage detail: ' . $expected );
+	}
+}
+if ( 1 !== substr_count( $usage, 'Including template' ) || false !== strpos( $render_usage( $parent_id ), 'data-htl-referenced' ) ) {
+	WP_CLI::error( 'Repeated or outgoing includes counted as incoming references.' );
+}
+$actions = apply_filters( 'post_row_actions', array(), get_post( $template_id ) );
+if ( empty( $actions['htl_copy'] ) || false === strpos( $actions['htl_copy'], 'form="htl-copy-' . $template_id . '"' ) ) {
+	WP_CLI::error( 'Missing independent copy action.' );
+}
+wp_set_current_user( $author_id );
+$actions = apply_filters( 'post_row_actions', array(), get_post( $template_id ) );
+if ( isset( $actions['htl_copy'] ) || '' !== trim( $render_usage( $template_id ) ) ) {
+	WP_CLI::error( 'Template actions or usage visible without permission.' );
+}
+wp_set_current_user( $admin_id );
+WP_CLI::success( 'Template categories, references, copy action and permissions verified.' );
+
+$groups = wp_set_object_terms( $template_id, 'Layout', HTL_Post_Type::GROUP );
+if ( is_wp_error( $groups ) ) {
+	WP_CLI::error( 'Could not assign a template category.' );
+}
+$_REQUEST  = array(
+	'template_id' => $template_id,
+	'_wpnonce'    => wp_create_nonce( 'htl_duplicate_' . $template_id ),
+);
+$intercept = static function () {
+	throw new RuntimeException( 'Copy redirect' );
+};
+add_filter( 'wp_redirect', $intercept, PHP_INT_MIN );
+try {
+	do_action( 'admin_post_htl_duplicate_template' );
+	WP_CLI::error( 'Expected a redirect to the draft copy.' );
+} catch ( RuntimeException $error ) {
+	if ( 'Copy redirect' !== $error->getMessage() ) {
+		throw $error;
+	}
+} finally {
+	remove_filter( 'wp_redirect', $intercept, PHP_INT_MIN );
+	$_REQUEST = array();
+}
+$copies = get_posts(
+	array(
+		'post_type'   => HTL_Post_Type::SLUG,
+		'post_status' => 'draft',
+	)
+);
+if ( 1 !== count( $copies ) || ! has_term( 'Layout', HTL_Post_Type::GROUP, $copies[0] )
+	|| get_post_meta( $copies[0]->ID, HTL_Metabox::META_HTML, true ) !== $markup
+	|| (int) get_post_meta( $item_id, HTL_Metabox::META_TEMPLATE_ID, true ) !== $template_id ) {
+	WP_CLI::error( 'Draft copy must preserve categories and code without changing the original assignment.' );
+}
+WP_CLI::success( 'Draft copy and original assignment verified.' );
+
 if ( ! has_action( 'wp_ajax_htl_live_preview' ) || has_action( 'wp_ajax_nopriv_htl_live_preview' ) ) {
 	WP_CLI::error( 'Expected a signed-in preview handler.' );
 }

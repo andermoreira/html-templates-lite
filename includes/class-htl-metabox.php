@@ -167,6 +167,10 @@ class HTL_Metabox {
 				'previewNonce'          => wp_create_nonce( 'htl_live_preview_' . $post->ID ),
 				'customTags'            => has_filter( 'htl_template_tags' ),
 				'i18n'                  => array(
+					'trashWarning'   => HTL_Admin_List::trash_warning(),
+					'invalidFile'    => __( 'Invalid template JSON. Choose a file exported by HTML Templates Lite.', 'html-templates-lite' ),
+					'replaceCode'    => __( 'Replace the title, HTML and CSS in this editor? Unsaved edits will be lost.', 'html-templates-lite' ),
+					'imported'       => __( 'Imported into the editor. Review the code before saving.', 'html-templates-lite' ),
 					'previewBusy'    => __( 'Updating preview…', 'html-templates-lite' ),
 					'previewError'   => __( 'Preview unavailable. Check your connection and reopen the preview.', 'html-templates-lite' ),
 					'fullScreen'     => __( 'Full screen', 'html-templates-lite' ),
@@ -236,6 +240,22 @@ class HTL_Metabox {
 		<?php
 	}
 
+	/** Keep each copy action outside WordPress's edit and list forms. */
+	public static function register_copy_form( $template_id, $form_id ) {
+		add_action(
+			'admin_footer',
+			static function () use ( $template_id, $form_id ) {
+				?>
+				<form id="<?php echo esc_attr( $form_id ); ?>" method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>">
+					<input type="hidden" name="action" value="htl_duplicate_template">
+					<input type="hidden" name="template_id" value="<?php echo esc_attr( $template_id ); ?>">
+					<input type="hidden" name="_wpnonce" value="<?php echo esc_attr( wp_create_nonce( 'htl_duplicate_' . $template_id ) ); ?>">
+				</form>
+				<?php
+			}
+		);
+	}
+
 	/**
 	 * Metabox 2 — aparece só no CPT htl_template: os campos de HTML e
 	 * CSS de verdade, com o mesmo aviso de sanitização condicional da
@@ -260,21 +280,7 @@ class HTL_Metabox {
 				<?php esc_html_e( 'Open saved version', 'html-templates-lite' ); ?>
 			</a>
 			<button type="submit" form="htl-copy-form" class="button"><?php esc_html_e( 'Save as copy', 'html-templates-lite' ); ?></button>
-			<?php
-			// Keep the copy action and its nonce outside WordPress's post form.
-			add_action(
-				'admin_footer',
-				static function () use ( $post ) {
-					?>
-					<form id="htl-copy-form" method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>">
-						<input type="hidden" name="action" value="htl_duplicate_template">
-						<input type="hidden" name="template_id" value="<?php echo esc_attr( $post->ID ); ?>">
-						<?php wp_nonce_field( 'htl_duplicate_' . $post->ID, '_wpnonce', false ); ?>
-					</form>
-					<?php
-				}
-			);
-			?>
+			<?php self::register_copy_form( $post->ID, 'htl-copy-form' ); ?>
 			<br />
 			<span class="description">
 				<?php esc_html_e( 'These actions use the last saved version. Use Live preview to see unsaved edits.', 'html-templates-lite' ); ?>
@@ -383,6 +389,15 @@ class HTL_Metabox {
 			</details>
 
 			<?php $this->render_tag_reference( $post ); ?>
+
+			<details class="htl-transfer">
+				<summary><?php esc_html_e( 'Import and export JSON', 'html-templates-lite' ); ?></summary>
+				<p class="description"><?php esc_html_e( 'Only the title, HTML and CSS are transferred. Import trusted files only. Open a new template to keep the original.', 'html-templates-lite' ); ?></p>
+				<label for="htl-import"><?php esc_html_e( 'Import JSON', 'html-templates-lite' ); ?></label>
+				<input type="file" id="htl-import" accept=".json,application/json">
+				<button type="button" class="button" id="htl-export"><?php esc_html_e( 'Export JSON', 'html-templates-lite' ); ?></button>
+				<p id="htl-transfer-status" role="status"></p>
+			</details>
 
 			<p id="htl-insert-status" class="screen-reader-text" role="status" aria-live="polite" aria-atomic="true"></p>
 		</div>
@@ -733,10 +748,15 @@ class HTL_Metabox {
 			wp_die( esc_html__( 'Invalid template.', 'html-templates-lite' ) );
 		}
 
+		$groups = wp_get_post_terms( $template_id, HTL_Post_Type::GROUP, array( 'fields' => 'ids' ) );
+		if ( is_wp_error( $groups ) ) {
+			wp_die( esc_html__( 'Could not read template categories.', 'html-templates-lite' ) );
+		}
 		$new_id = wp_insert_post(
 			array(
 				'post_type'   => HTL_Post_Type::SLUG,
 				'post_status' => 'draft',
+				'tax_input'   => array( HTL_Post_Type::GROUP => $groups ),
 				/* translators: %s: título do template original */
 				'post_title'  => sprintf( __( '%s (copy)', 'html-templates-lite' ), $original->post_title ),
 			),

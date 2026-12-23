@@ -44,7 +44,8 @@ class HTL_Renderer {
 
 	/** Teto de posts por {{loop}} — protege contra alguém pedir uma
 	 *  quantidade absurda e travar o servidor numa consulta gigante. */
-	const MAX_LOOP_POSTS = 50;
+	const MAX_LOOP_POSTS  = 50;
+	const INCLUDE_PATTERN = '/\{\{include:([a-z0-9-]+)\}\}/i';
 
 	/** Valores de `orderby` aceitos no {{loop}}. Qualquer coisa fora
 	 *  desta lista cai em 'date' — o helper da metabox só oferece
@@ -466,7 +467,7 @@ class HTL_Renderer {
 		}
 
 		return preg_replace_callback(
-			'/\{\{include:([a-z0-9-]+)\}\}/i',
+			self::INCLUDE_PATTERN,
 			function ( $matches ) use ( &$css_bucket, $visited, $depth ) {
 				$slug = $matches[1];
 

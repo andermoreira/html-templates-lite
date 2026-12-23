@@ -342,3 +342,13 @@ body.htl-editing { overflow: hidden; }
 	#htl-workspace.htl-previewing .htl-source .htl-editor > textarea { height: 30vh; }
 	#htl-preview-stage { min-height: 40vh; }
 }
+
+#htl-workspace .htl-transfer {
+	margin-top: 12px;
+	border-top: 1px solid var(--htl-line);
+	padding-top: 12px;
+}
+.htl-transfer summary { cursor: pointer; font-weight: 600; }
+.htl-transfer input[type="file"] { max-width: 100%; margin: 6px 0; }
+.htl-transfer .description { margin: 8px 0; }
+#htl-transfer-status:empty { display: none; }

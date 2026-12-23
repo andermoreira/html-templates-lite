@@ -39,6 +39,24 @@ O resto do site continua normal, com o tema de sempre. Se um template for exclu�
 
 ## Uso
 
+### Gerenciar templates
+
+Em **Templates HTML → Todos os templates**, abra os grupos da coluna **Usado por** para ver os links de edição. O painel de publicação do editor também mostra essas referências.
+
+- **Vínculos diretos** lista os conteúdos com escolha manual. Inclui rascunhos, pendentes, agendados e privados quando você tem acesso.
+- **Incluído por** mostra os templates que usam diretamente `{{include:slug}}`. Cada origem aparece uma vez, mesmo que repita a inclusão.
+- **Home e arquivos** e **Regras de exibição** mostram as configurações vinculadas. Cada regra vale uma referência, independentemente de quantos posts ela alcance.
+
+A lista mostra referências salvas, inclusive as de templates sem publicação. Com JavaScript ativo, o painel pede confirmação antes de mover templates referenciados para a lixeira, inclusive em lote. A confirmação não bloqueia a exclusão por outros meios.
+
+Use **Categorias de templates** para organizar cabeçalhos, rodapés e páginas sem misturá-los às categorias dos posts. Clique em uma categoria na listagem para filtrar. **Salvar como cópia** cria um rascunho com o HTML, o CSS e as categorias originais. Os vínculos continuam apontando para o original.
+
+### Importar e exportar JSON
+
+Abra **Importar e exportar JSON** no editor. **Exportar JSON** baixa o título, o HTML e o CSS atuais, inclusive alterações não salvas. O arquivo não inclui categorias, regras, imagens ou outros templates. Transfira esses recursos separadamente e confira os slugs das inclusões.
+
+Para importar sem substituir um template, abra **Adicionar novo** e escolha um JSON confiável. A leitura ocorre no navegador e fecha a prévia ao vivo. Revise o código e os shortcodes antes de reabrir a prévia ou salvar. A importação não publica o template.
+
 ### Editor do template
 
 Use as abas **HTML** e **CSS** para alternar entre os códigos. **Tela cheia** amplia o editor e mantém as ferramentas de inserção disponíveis. O aviso **Alterações não salvas** acompanha os dois campos e desaparece ao desfazer as alterações.

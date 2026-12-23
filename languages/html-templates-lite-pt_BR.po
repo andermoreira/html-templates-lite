@@ -589,3 +589,51 @@ msgstr "Celular · 390 px"
 
 msgid "Unsaved preview. Scripts and form submissions are disabled."
 msgstr "Prévia sem salvar. Scripts e envio de formulários estão desativados."
+
+msgid "Template categories"
+msgstr "Categorias de templates"
+
+msgid "Used by"
+msgstr "Usado por"
+
+msgid "Direct assignments"
+msgstr "Vínculos diretos"
+
+msgid "Included by"
+msgstr "Incluído por"
+
+msgid "Archives"
+msgstr "Home e arquivos"
+
+msgid "Display rules"
+msgstr "Regras de exibição"
+
+msgid "No references found"
+msgstr "Nenhuma referência encontrada"
+
+msgid "Other content refers to this template. Moving it to the trash can change published pages. Continue?"
+msgstr "Há referências a este template. Movê-lo para a lixeira pode alterar páginas publicadas. Continuar?"
+
+msgid "Invalid template JSON. Choose a file exported by HTML Templates Lite."
+msgstr "JSON inválido. Escolha um arquivo exportado pelo HTML Templates Lite."
+
+msgid "Replace the title, HTML and CSS in this editor? Unsaved edits will be lost."
+msgstr "Substituir o título, o HTML e o CSS deste editor? As alterações não salvas serão perdidas."
+
+msgid "Imported into the editor. Review the code before saving."
+msgstr "Importado no editor. Revise o código antes de salvar."
+
+msgid "Import and export JSON"
+msgstr "Importar e exportar JSON"
+
+msgid "Only the title, HTML and CSS are transferred. Import trusted files only. Open a new template to keep the original."
+msgstr "Só o título, o HTML e o CSS são transferidos. Importe apenas arquivos confiáveis. Abra um novo template para preservar o original."
+
+msgid "Import JSON"
+msgstr "Importar JSON"
+
+msgid "Export JSON"
+msgstr "Exportar JSON"
+
+msgid "Could not read template categories."
+msgstr "Não foi possível consultar as categorias do template."

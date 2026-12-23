@@ -14,7 +14,186 @@ defined( 'ABSPATH' ) || exit;
 class HTL_Admin_List {
 
 	public function __construct() {
+		add_filter( 'manage_htl_template_posts_columns', array( $this, 'columns' ) );
+		add_action( 'manage_htl_template_posts_custom_column', array( $this, 'render_usage' ), 10, 2 );
+		add_filter( 'post_row_actions', array( $this, 'row_actions' ), 10, 2 );
+		add_action( 'post_submitbox_misc_actions', array( $this, 'editor_usage' ) );
+		add_action( 'admin_enqueue_scripts', array( $this, 'enqueue_list' ) );
 		add_action( 'admin_menu', array( $this, 'register_page' ) );
+	}
+
+	/** @var array<int,array> References for the current list page. */
+	private $references = array();
+
+	public static function trash_warning() {
+		return __( 'Other content refers to this template. Moving it to the trash can change published pages. Continue?', 'html-templates-lite' );
+	}
+
+	public function enqueue_list( $hook ) {
+		$screen = get_current_screen();
+		if ( 'edit.php' !== $hook || ! $screen || HTL_Post_Type::SLUG !== $screen->post_type ) {
+			return;
+		}
+		wp_enqueue_script( 'htl-admin', HTL_PLUGIN_URL . 'assets/admin.js', array(), HTL_VERSION, true );
+		wp_localize_script( 'htl-admin', 'htlEditorSettings', array( 'i18n' => array( 'trashWarning' => self::trash_warning() ) ) );
+	}
+
+	public function columns( $columns ) {
+		$columns['htl_usage'] = __( 'Used by', 'html-templates-lite' );
+		return $columns;
+	}
+
+	public function row_actions( $actions, $post ) {
+		if ( HTL_Post_Type::SLUG === $post->post_type && 'trash' !== $post->post_status && current_user_can( 'edit_post', $post->ID ) ) {
+			$form_id = 'htl-copy-' . $post->ID;
+			HTL_Metabox::register_copy_form( $post->ID, $form_id );
+			$actions['htl_copy'] = sprintf(
+				'<button type="submit" class="button-link" form="%s">%s</button>',
+				esc_attr( $form_id ),
+				esc_html__( 'Save as copy', 'html-templates-lite' )
+			);
+		}
+		return $actions;
+	}
+
+	/** Limit each query to a batch while retaining counts across all batches. */
+	private function sources( $types, $filters ) {
+		$page = 1;
+		do {
+			$items = get_posts(
+				array(
+					'post_type'              => $types,
+					'post_status'            => array( 'publish', 'draft', 'pending', 'future', 'private' ),
+					'orderby'                => 'ID',
+					'posts_per_page'         => 100,
+					'paged'                  => $page++,
+					'update_post_term_cache' => false,
+					'meta_query'             => $filters, // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_query -- Admin-only reverse lookup for visible templates.
+				)
+			);
+			foreach ( $items as $item ) {
+				if ( current_user_can( 'read_post', $item->ID ) ) {
+					yield $item;
+				}
+			}
+			$batch_size = count( $items );
+		} while ( 100 === $batch_size );
+	}
+
+	private function collect_references( $id ) {
+		global $wp_query;
+		$ids = array( $id );
+		if ( isset( $wp_query->posts ) ) {
+			foreach ( $wp_query->posts as $row ) {
+				if ( $row instanceof WP_Post && HTL_Post_Type::SLUG === $row->post_type ) {
+					$ids[] = $row->ID;
+				}
+			}
+		}
+		$ids      = array_unique( $ids );
+		$slugs    = array();
+		$includes = array( 'relation' => 'OR' );
+		foreach ( $ids as $target ) {
+			$this->references[ $target ] = array();
+			$slug                        = get_post_field( 'post_name', $target );
+			if ( 'trash' === get_post_status( $target ) ) {
+				$slug = get_post_meta( $target, '_wp_desired_post_slug', true );
+			}
+			if ( '' !== $slug ) {
+				$slugs[ $slug ] = $target;
+				$includes[]     = array(
+					'key'     => HTL_Metabox::META_HTML,
+					'compare' => 'LIKE',
+					'value'   => '{{include:' . $slug . '}}',
+				);
+			}
+		}
+
+		$manual = array(
+			array(
+				'key'     => HTL_Metabox::META_TEMPLATE_ID,
+				'compare' => 'IN',
+				'value'   => $ids,
+			),
+		);
+		$types  = apply_filters( 'htl_supported_post_types', array( 'post', 'page' ) );
+		foreach ( $this->sources( $types, $manual ) as $item ) {
+			$target = (int) get_post_meta( $item->ID, HTL_Metabox::META_TEMPLATE_ID, true );
+			$this->references[ $target ]['manual'][ $item->ID ] = $item->ID;
+		}
+		if ( $slugs ) {
+			foreach ( $this->sources( HTL_Post_Type::SLUG, $includes ) as $item ) {
+				preg_match_all( HTL_Renderer::INCLUDE_PATTERN, get_post_meta( $item->ID, HTL_Metabox::META_HTML, true ), $matches );
+				foreach ( $matches[1] as $slug ) {
+					$target = $slugs[ strtolower( $slug ) ] ?? 0;
+					if ( $target && $target !== $item->ID ) {
+						$this->references[ $target ]['includes'][ $item->ID ] = $item->ID;
+					}
+				}
+			}
+		}
+		$labels = HTL_Settings::get_conditions();
+		foreach ( (array) get_option( HTL_Settings::OPTION_KEY, array() ) as $condition => $target ) {
+			if ( isset( $labels[ $condition ], $this->references[ $target ] ) ) {
+				$this->references[ $target ]['archives'][] = $labels[ $condition ];
+			}
+		}
+		foreach ( (array) get_option( HTL_Settings::RULES_KEY, array() ) as $rule ) {
+			if ( isset( $rule['template_id'], $rule['post_type'], $this->references[ $rule['template_id'] ] ) ) {
+				$type  = get_post_type_object( $rule['post_type'] );
+				$label = $type ? $type->labels->name : $rule['post_type'];
+				$this->references[ $rule['template_id'] ]['rules'][] = $label . ( empty( $rule['category'] ) ? '' : ' · ' . $rule['category'] );
+			}
+		}
+	}
+
+	public function editor_usage( $post ) {
+		if ( HTL_Post_Type::SLUG === $post->post_type && 'auto-draft' !== $post->post_status ) {
+			echo '<div class="misc-pub-section"><strong>' . esc_html__( 'Used by', 'html-templates-lite' ) . '</strong>';
+			$this->render_usage( 'htl_usage', $post->ID );
+			echo '</div>';
+		}
+	}
+
+	public function render_usage( $column, $id ) {
+		if ( 'htl_usage' !== $column || ! current_user_can( 'edit_post', $id ) ) {
+			return;
+		}
+		if ( ! isset( $this->references[ $id ] ) ) {
+			$this->collect_references( $id );
+		}
+		if ( empty( $this->references[ $id ] ) ) {
+			echo '<div>' . esc_html__( 'No references found', 'html-templates-lite' ) . '</div>';
+			return;
+		}
+		$labels = array(
+			'manual'   => __( 'Direct assignments', 'html-templates-lite' ),
+			'includes' => __( 'Included by', 'html-templates-lite' ),
+			'archives' => __( 'Archives', 'html-templates-lite' ),
+			'rules'    => __( 'Display rules', 'html-templates-lite' ),
+		);
+		echo '<div data-htl-referenced>';
+		foreach ( $this->references[ $id ] as $group => $values ) {
+			echo '<details><summary style="cursor:pointer">' . esc_html( $labels[ $group ] ) . ' (' . count( $values ) . ')</summary><ul>';
+			foreach ( $values as $value ) {
+				if ( 'manual' === $group || 'includes' === $group ) {
+					$label = get_the_title( $value ) . ' (#' . $value . ')';
+					$url   = current_user_can( 'edit_post', $value ) ? get_edit_post_link( $value, 'raw' ) : get_permalink( $value );
+				} else {
+					$label = $value;
+					$url   = current_user_can( 'manage_options' ) ? admin_url( 'edit.php?post_type=' . HTL_Post_Type::SLUG . '&page=htl-archive-settings' ) : '';
+				}
+				echo '<li>';
+				if ( $url ) {
+					echo '<a href="' . esc_url( $url ) . '">' . esc_html( $label ) . '</a>';
+				} else {
+					echo esc_html( $label );
+				}
+				echo '</li>';
+			}
+			echo '</ul></details>';
+		}
+		echo '</div>';
 	}
 
 	public function register_page() {

@@ -597,8 +597,134 @@
 		changed();
 	}
 
+	function initRemovalWarning() {
+		var list = document.getElementById( 'posts-filter' );
+		var editor = document.getElementById( 'delete-action' );
+		function confirmRemoval( event ) {
+			if ( ! window.confirm( i18nString( 'trashWarning' ) ) ) {
+				event.preventDefault();
+				event.stopImmediatePropagation();
+			}
+		}
+		if ( editor && document.querySelector( '[data-htl-referenced]' ) ) {
+			editor.addEventListener( 'click', function ( event ) {
+				if ( event.target.closest( 'a.submitdelete' ) ) {
+					confirmRemoval( event );
+				}
+			}, true );
+		}
+		if ( ! list ) {
+			return;
+		}
+		list.addEventListener( 'click', function ( event ) {
+			var link = event.target.closest( 'a.submitdelete' );
+			var row = link && link.closest( 'tr' );
+			if ( row && row.querySelector( '[data-htl-referenced]' ) ) {
+				confirmRemoval( event );
+			}
+		}, true );
+		list.addEventListener( 'submit', function ( event ) {
+			var action = list.elements.action.value;
+			if ( action === '-1' && list.elements.action2 ) {
+				action = list.elements.action2.value;
+			}
+			if ( ( action === 'trash' || action === 'delete' ) &&
+				list.querySelector( 'tr:has(input[name="post[]"]:checked) [data-htl-referenced]' ) ) {
+				confirmRemoval( event );
+			}
+		}, true );
+	}
+
+	function initTransfer() {
+		var input = document.getElementById( 'htl-import' );
+		var download = document.getElementById( 'htl-export' );
+		var title = document.getElementById( 'title' );
+		if ( ! input || ! download || ! title ) {
+			return;
+		}
+		var status = document.getElementById( 'htl-transfer-status' );
+		var html = document.getElementById( 'htl_template_html' );
+		var css = document.getElementById( 'htl_template_css' );
+		var htmlCM = htmlEditorInstance && htmlEditorInstance.codemirror;
+		var cssCM = cssEditorInstance && cssEditorInstance.codemirror;
+		var format = 'html-templates-lite/1';
+
+		function currentTemplate() {
+			return {
+				format: format,
+				title: title.value,
+				html: htmlCM ? htmlCM.getValue() : html.value,
+				css: cssCM ? cssCM.getValue() : css.value
+			};
+		}
+
+		function update( field, cm, value ) {
+			if ( cm ) {
+				cm.setValue( value );
+				cm.save();
+			} else {
+				field.value = value;
+				field.dispatchEvent( new Event( 'input', { bubbles: true } ) );
+			}
+		}
+
+		download.addEventListener( 'click', function () {
+			var data = currentTemplate();
+			var blob = new Blob( [ JSON.stringify( data, null, 2 ) ], { type: 'application/json' } );
+			var link = document.createElement( 'a' );
+			link.download = ( data.title.replace( /[^a-z0-9_-]+/gi, '-' ).slice( 0, 80 ) || 'template' ) + '.json';
+			link.href = URL.createObjectURL( blob );
+			link.click();
+			setTimeout( function () { URL.revokeObjectURL( link.href ); }, 0 );
+		} );
+
+		input.addEventListener( 'change', async function () {
+			var file = input.files[0];
+			if ( ! file ) {
+				return;
+			}
+			input.value = '';
+			status.textContent = '';
+			var data;
+			try {
+				data = JSON.parse( await file.text() );
+			} catch ( error ) {
+				status.textContent = i18nString( 'invalidFile' );
+				return;
+			}
+			if ( ! data || data.format !== format || typeof data.title !== 'string' ||
+				typeof data.html !== 'string' || typeof data.css !== 'string' ) {
+				status.textContent = i18nString( 'invalidFile' );
+				return;
+			}
+			var current = currentTemplate();
+			if ( ( current.title || current.html || current.css ) && ! window.confirm( i18nString( 'replaceCode' ) ) ) {
+				return;
+			}
+
+			// Let the editor review imported shortcodes before they run on the server.
+			var preview = document.getElementById( 'htl-preview-panel' );
+			if ( preview && ! preview.hidden ) {
+				document.getElementById( 'htl-preview-toggle' ).click();
+			}
+			update( title, null, data.title );
+			update( html, htmlCM, data.html );
+			update( css, cssCM, data.css );
+			var prompt = document.getElementById( 'title-prompt-text' );
+			if ( prompt ) {
+				prompt.style.visibility = data.title ? 'hidden' : 'visible';
+			}
+			status.textContent = i18nString( 'imported' );
+		} );
+	}
+
 	function init() {
+		initRemovalWarning();
+		if ( document.getElementById( 'posts-filter' ) ) {
+			return;
+		}
 		initEditors();
+		initTransfer();
 		initWorkspace();
 		initDiagnostics();
 		initLoopHelper();
