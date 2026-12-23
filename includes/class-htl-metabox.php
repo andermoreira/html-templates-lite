@@ -25,6 +25,7 @@ class HTL_Metabox {
 	// espalhadas pelas outras classes (elas leem estas constantes).
 	const META_HTML        = '_htl_template_html'; // Vive nos posts "htl_template".
 	const META_CSS         = '_htl_template_css';  // Vive nos posts "htl_template".
+	const USE_THEME        = -1;
 	const META_TEMPLATE_ID = '_htl_template_id';   // Vive nos posts/páginas normais — aponta pro template escolhido.
 	const NONCE_ACTION     = 'htl_save_template';
 	const NONCE_FIELD      = 'htl_nonce';
@@ -191,11 +192,7 @@ class HTL_Metabox {
 		wp_enqueue_style( 'htl-admin', HTL_PLUGIN_URL . 'assets/admin.css', array(), HTL_VERSION );
 	}
 
-	/**
-	 * Metabox 1 — aparece em post/página: só um <select> com os
-	 * templates publicados. Escolher "Nenhum" (valor 0) desativa o
-	 * plugin pra aquela página e devolve o controle pro tema normal.
-	 */
+	/** Zero or missing means automatic. A negative sentinel explicitly bypasses rules. */
 	public function render_picker( $post ) {
 		wp_nonce_field( self::NONCE_ACTION, self::NONCE_FIELD );
 
@@ -210,11 +207,22 @@ class HTL_Metabox {
 				'order'          => 'ASC',
 			)
 		);
+		$rule_id   = HTL_Renderer::resolve_rule_template( $post->ID, $position );
+		$automatic = __( 'Automatic — use theme', 'html-templates-lite' );
+		if ( $position ) {
+			$titles    = wp_list_pluck( $templates, 'post_title', 'ID' );
+			$automatic = isset( $titles[ $rule_id ] )
+				/* translators: 1: Rule number, 2: Template title. */
+				? sprintf( __( 'Automatic — rule #%1$d · %2$s', 'html-templates-lite' ), $position, $titles[ $rule_id ] )
+				/* translators: %d: Rule number. */
+				: sprintf( __( 'Automatic — rule #%d unavailable, use theme', 'html-templates-lite' ), $position );
+		}
 		?>
 		<p>
 		<label for="htl_template_id"><strong><?php esc_html_e( 'Template to use instead of the theme', 'html-templates-lite' ); ?></strong></label><br />
 		<select id="htl_template_id" name="htl_template_id" style="max-width:100%;width:100%;">
-			<option value="0"><?php esc_html_e( '— None (use the theme normally) —', 'html-templates-lite' ); ?></option>
+			<option value="0"<?php selected( $selected_id, 0 ); ?>><?php echo esc_html( $automatic ); ?></option>
+			<option value="<?php echo esc_attr( self::USE_THEME ); ?>"<?php selected( $selected_id, self::USE_THEME ); ?>><?php esc_html_e( 'Always use theme (ignore rules)', 'html-templates-lite' ); ?></option>
 				<?php foreach ( $templates as $template ) : ?>
 					<option value="<?php echo esc_attr( $template->ID ); ?>" <?php selected( $selected_id, $template->ID ); ?>>
 						<?php echo esc_html( $template->post_title ); ?>
@@ -237,7 +245,7 @@ class HTL_Metabox {
 
 		<p class="description">
 			<?php esc_html_e( 'The same template can be applied to multiple posts/pages — edit its content under HTML Templates → All Templates.', 'html-templates-lite' ); ?>
-			<?php esc_html_e( 'Leaving it as "None" applies the global rules from HTML Templates → Settings, if any.', 'html-templates-lite' ); ?>
+			<?php esc_html_e( 'Automatic follows the rules in HTML Templates → Settings after saving.', 'html-templates-lite' ); ?>
 		</p>
 		<?php
 	}
@@ -758,12 +766,12 @@ HTML;
 	 * Salva qual template foi escolhido num post/página comum.
 	 */
 	private function save_template_picker( $post_id ) {
-		$template_id = isset( $_POST['htl_template_id'] ) ? absint( $_POST['htl_template_id'] ) : 0; // phpcs:ignore WordPress.Security.NonceVerification.Missing -- save() verifies the nonce before dispatching.
+		$value = isset( $_POST['htl_template_id'] ) ? sanitize_text_field( wp_unslash( $_POST['htl_template_id'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Missing -- save() verifies the nonce before dispatching.
+		if ( (string) self::USE_THEME !== $value && ! preg_match( '/^[0-9]+$/', $value ) ) {
+			return;
+		}
+		$template_id = (int) $value;
 
-		// Só aceita o valor se ele de fato apontar pra um post do tipo
-		// certo — protege contra um ID "órfão" caso alguém manipule o
-		// POST manualmente (o <select> normal nunca mandaria um ID
-		// inválido, mas nunca confiamos só na interface).
 		if ( $template_id > 0 && HTL_Post_Type::SLUG !== get_post_type( $template_id ) ) {
 			$template_id = 0;
 		}

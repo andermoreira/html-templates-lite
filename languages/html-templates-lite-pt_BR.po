@@ -92,8 +92,8 @@ msgid "Template to use instead of the theme"
 msgstr "Template a usar no lugar do tema"
 
 #: includes/class-htl-metabox.php
-msgid "— None (use the theme normally) —"
-msgstr "— Nenhum (usar o tema normalmente) —"
+msgid "Automatic — use theme"
+msgstr "Automático — usar o tema"
 
 #: includes/class-htl-metabox.php includes/class-htl-settings.php
 msgid "No templates published yet. <a href=\"%s\">Create a template</a> first."
@@ -104,8 +104,8 @@ msgid "The same template can be applied to multiple posts/pages — edit its con
 msgstr "O mesmo template pode ser escolhido em vários posts/páginas. Edite o conteúdo em Templates HTML → Todos os templates."
 
 #: includes/class-htl-metabox.php
-msgid "Leaving it as \"None\" applies the global rules from HTML Templates → Settings, if any."
-msgstr "Deixando em \"Nenhum\", valem as regras globais de Templates HTML → Ajustes, se houver."
+msgid "Automatic follows the rules in HTML Templates → Settings after saving."
+msgstr "O modo automático segue as regras de Templates HTML → Ajustes após salvar."
 
 #: includes/class-htl-metabox.php
 msgid "Open saved version"
@@ -694,3 +694,47 @@ msgstr "URL da página inicial"
 
 msgid "Generic archive"
 msgstr "Arquivo genérico"
+
+#: includes/class-htl-metabox.php
+msgid "Automatic — rule #%1$d · %2$s"
+msgstr "Automático — regra nº %1$d · %2$s"
+
+#: includes/class-htl-metabox.php
+msgid "Automatic — rule #%d unavailable, use theme"
+msgstr "Automático — regra nº %d indisponível, usar o tema"
+
+#: includes/class-htl-metabox.php
+msgid "Always use theme (ignore rules)"
+msgstr "Sempre usar o tema (ignorar regras)"
+
+#: includes/class-htl-settings.php
+msgid "Drag to reorder"
+msgstr "Arraste para reordenar"
+
+#: includes/class-htl-settings.php
+msgid "Move rule up"
+msgstr "Mover regra para cima"
+
+#: includes/class-htl-settings.php
+msgid "Move rule down"
+msgstr "Mover regra para baixo"
+
+#: includes/class-htl-settings.php
+msgid "The first matching rule wins. Drag or use the arrows to put specific categories first, then save changes."
+msgstr "A primeira regra aplicável vence. Arraste ou use as setas para colocar as categorias específicas primeiro e salve as alterações."
+
+#: includes/class-htl-settings.php
+msgid "Rule #%d already covers this selection."
+msgstr "A regra nº %d já cobre esta seleção."
+
+#: includes/class-htl-settings.php
+msgid "This category is unavailable for the selected content type."
+msgstr "Esta categoria não está disponível para o tipo de conteúdo selecionado."
+
+#: includes/class-htl-settings.php
+msgid "Rule moved to position %d."
+msgstr "Regra movida para a posição %d."
+
+#: includes/class-htl-settings.php
+msgid "Priority"
+msgstr "Prioridade"

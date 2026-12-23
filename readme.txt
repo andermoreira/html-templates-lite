@@ -124,7 +124,9 @@ No formulário **Inserir lista de posts**, marque **Paginar nesta listagem** —
 Salve o template uma vez: o plugin cria a pasta `uploads/htl-templates/{slug}/` e mostra o caminho na tela de edição. Envie os arquivos por FTP ou pelo gerenciador de arquivos do host e referencie com `{{assets_url}}` — ex.: `<link rel="stylesheet" href="{{assets_url}}/css/main.css">`. Atenção: se o slug do template mudar, a pasta muda junto (os arquivos precisam ser movidos).
 
 = Como aplicar um template a todos os posts de uma categoria? =
-Em Templates HTML → Ajustes, seção "Posts e páginas por regra": escolha o tipo de conteúdo, a categoria (opcional) e o template. A regra vale pra qualquer post do tipo que não tenha template escolhido na metabox — e a metabox vence quando tem. A ordem das regras importa: a primeira que casar ganha.
+Em Templates HTML → Ajustes, abra “Posts e páginas por regra” e escolha o tipo de conteúdo, a categoria opcional e o template. A primeira regra aplicável vence. Arraste as linhas ou use as setas para colocar categorias específicas antes da regra geral. O painel avisa quando uma regra anterior já cobre a seleção. Salve as alterações para aplicar a ordem.
+
+No editor do post, “Automático” mostra a regra aplicável aos dados salvos e mantém o comportamento da antiga opção “Nenhum”. Escolha um template para substituir a regra ou “Sempre usar o tema” para ignorar todas as regras nesse post.
 
 == Limitações conhecidas ==
 
@@ -138,6 +140,7 @@ Em Templates HTML → Ajustes, seção "Posts e páginas por regra": escolha o t
 == Changelog ==
 
 = Não lançado =
+* Prioridade das regras por arraste ou setas, avisos de conflito e opção de ignorar regras por post.
 * Oito modelos iniciais editáveis, prévia de arquivo genérico e tag `{{home_url}}` para links à página inicial.
 * A coluna Usado por mostra vínculos manuais, inclusões, arquivos e regras. O painel pede confirmação ao enviar templates referenciados para a lixeira.
 * Categorias exclusivas de templates e cópia rápida em rascunho pela listagem.

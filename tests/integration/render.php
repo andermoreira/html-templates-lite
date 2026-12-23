@@ -173,14 +173,60 @@ $columns = apply_filters( 'manage_htl_template_posts_columns', array( 'title' =>
 if ( ! isset( $columns['htl_usage'] ) ) {
 	WP_CLI::error( 'Missing template usage column.' );
 }
-$parent_id = wp_insert_post(
+$parent_id      = wp_insert_post(
 	array(
 		'post_type'   => HTL_Post_Type::SLUG,
 		'post_status' => 'publish',
 		'post_title'  => 'Including template',
 	)
 );
-$slug      = get_post_field( 'post_name', $template_id );
+$rules_for_test = array(
+	array(
+		'post_type'   => 'post',
+		'category'    => '',
+		'template_id' => $template_id,
+	),
+	array(
+		'post_type'   => 'post',
+		'category'    => 'uncategorized',
+		'template_id' => $parent_id,
+	),
+);
+$settings       = new HTL_Settings();
+update_option( HTL_Settings::RULES_KEY, $settings->sanitize_rules( $rules_for_test ) );
+ob_start();
+$settings->render_page();
+$settings_markup = ob_get_clean();
+if ( false === strpos( $settings_markup, 'htl-rule-up' ) || false === strpos( $settings_markup, 'htl-rule-handle' ) ) {
+	WP_CLI::error( 'Missing rule ordering controls.' );
+}
+$resolve = new ReflectionMethod( HTL_Renderer::class, 'resolve_singular_template' );
+if ( $resolve->invoke( $renderer, $item_id ) !== $template_id ) {
+	WP_CLI::error( 'First matching rule did not win.' );
+}
+update_option( HTL_Settings::RULES_KEY, $settings->sanitize_rules( array_reverse( $rules_for_test ) ) );
+if ( $resolve->invoke( $renderer, $item_id ) !== $parent_id ) {
+	WP_CLI::error( 'Saved priority did not change the winning template.' );
+}
+$_POST[ HTL_Metabox::NONCE_FIELD ] = wp_create_nonce( HTL_Metabox::NONCE_ACTION );
+$_POST['htl_template_id']          = '-1';
+wp_update_post( array( 'ID' => $item_id ) );
+ob_start();
+( new HTL_Metabox() )->render_picker( get_post( $item_id ) );
+$picker_markup = ob_get_clean();
+if ( 0 !== $resolve->invoke( $renderer, $item_id ) || false === strpos( $picker_markup, 'value="-1" selected' )
+	|| false === strpos( $picker_markup, 'Including template' ) || false === strpos( $picker_markup, '#1' ) ) {
+	WP_CLI::error( 'Explicit theme exception or rule explanation missing.' );
+}
+$_POST['htl_template_id'] = '0';
+wp_update_post( array( 'ID' => $item_id ) );
+unset( $_POST[ HTL_Metabox::NONCE_FIELD ], $_POST['htl_template_id'] );
+if ( $resolve->invoke( $renderer, $item_id ) !== $parent_id ) {
+	WP_CLI::error( 'Automatic mode did not restore rule matching.' );
+}
+WP_CLI::success( 'Rule ordering and individual theme exceptions verified.' );
+
+$slug = get_post_field( 'post_name', $template_id );
 update_post_meta( $parent_id, HTL_Metabox::META_HTML, '{{include:' . $slug . '}}{{include:' . $slug . '}}' );
 update_post_meta( $item_id, HTL_Metabox::META_TEMPLATE_ID, $template_id );
 update_option( HTL_Settings::OPTION_KEY, array( 'home' => $template_id ) );

@@ -180,7 +180,9 @@ Imprime o `<ul>` com as classes nativas do WordPress (`menu`, `menu-item`, `curr
 
 ### Regras de exibição
 
-Em **Templates HTML → Ajustes**, seção "Posts e páginas por regra": escolha tipo de conteúdo + categoria (opcional) + template. A regra vale para qualquer post do tipo sem escolha manual; a metabox de cada post vence a regra; a primeira regra que casar ganha.
+Em Templates HTML → Ajustes, abra “Posts e páginas por regra” e escolha o tipo de conteúdo, a categoria opcional e o template. A primeira regra aplicável vence. Arraste as linhas ou use as setas para colocar categorias específicas antes da regra geral. O painel avisa quando uma regra anterior já cobre a seleção. Salve as alterações para aplicar a ordem.
+
+No editor do post, “Automático” mostra a regra aplicável aos dados salvos e mantém o comportamento da antiga opção “Nenhum”. Escolha um template para substituir a regra ou “Sempre usar o tema” para ignorar todas as regras nesse post.
 
 ### Shortcodes
 

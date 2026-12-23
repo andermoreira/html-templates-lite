@@ -213,7 +213,7 @@ function sanitize_title( $value ) {
 	return sanitize_key( $value );
 }
 function wp_unslash( $value ) {
-	return stripslashes( $value );
+	return is_string( $value ) ? stripslashes( $value ) : $value;
 }
 function is_object_in_taxonomy( $post_type, $taxonomy ) {
 	return $GLOBALS['htl_test_taxonomies'][ $post_type . ':' . $taxonomy ] ?? false;

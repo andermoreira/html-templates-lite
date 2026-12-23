@@ -61,7 +61,7 @@ final class RendererTest extends TestCase {
 		$GLOBALS['htl_test_taxonomies']['post:category']   = true;
 		$GLOBALS['htl_test_taxonomies']['category:5:news'] = true;
 
-		self::assertSame( 20, $this->invoke_private( 'resolve_rule_template', 5 ) );
+		self::assertSame( 20, HTL_Renderer::resolve_rule_template( 5 ) );
 	}
 
 	public function test_content_filters_receive_loop_post_and_global_is_restored(): void {
@@ -203,6 +203,34 @@ final class RendererTest extends TestCase {
 		$this->invoke_private( 'resolve_loops', '{{loop}}item{{/loop}}' );
 		self::assertSame( '202504', $GLOBALS['htl_test_query']['m'] );
 		self::assertArrayNotHasKey( 'day', $GLOBALS['htl_test_query'] );
+	}
+
+	public function test_theme_override_bypasses_rules_and_zero_restores_automatic_selection(): void {
+		$GLOBALS['htl_test_post_types']                         = array(
+			5  => 'post',
+			20 => HTL_Post_Type::SLUG,
+			21 => HTL_Post_Type::SLUG,
+		);
+		$GLOBALS['htl_test_post_statuses']                      = array(
+			20 => 'publish',
+			21 => 'publish',
+		);
+		$GLOBALS['htl_test_options'][ HTL_Settings::RULES_KEY ] = array(
+			array(
+				'post_type'   => 'post',
+				'category'    => '',
+				'template_id' => 20,
+			),
+		);
+		foreach ( array(
+			-1  => 0,
+			0   => 20,
+			21  => 21,
+			999 => 20,
+		) as $value => $expected ) {
+			$GLOBALS['htl_test_meta'][5][ HTL_Metabox::META_TEMPLATE_ID ] = $value;
+			self::assertSame( $expected, $this->invoke_private( 'resolve_singular_template', 5 ) );
+		}
 	}
 
 	private function invoke_private( string $method, ...$arguments ) {

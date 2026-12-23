@@ -483,3 +483,15 @@ body.htl-editing { overflow: hidden; }
 	.htl-models { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 	#htl-starters .description { display: block; margin: 6px 0 0; }
 }
+
+.htl-rules-scroll { max-width: 1040px; overflow-x: auto; }
+#htl-rules-table { min-width: 740px; }
+#htl-rules-table td { vertical-align: middle; }
+#htl-rules-table select { width: 100%; max-width: 220px; }
+#htl-rules-table .htl-rule-order { width: 1%; white-space: nowrap; }
+.htl-rule-order .dashicons { vertical-align: middle; }
+.htl-rule-order .button { padding: 0 5px; }
+.htl-rule-number { display: inline-block; min-width: 2em; text-align: center; }
+.htl-rule-handle { cursor: grab; color: #50575e; }
+.htl-rule-warning { max-width: 220px; margin-top: 5px; padding-inline-start: 8px; border-inline-start: 3px solid #dba617; }
+#htl-rules-table .htl-drop-target { outline: 2px solid var(--wp-admin-theme-color, #2271b1); outline-offset: -2px; }

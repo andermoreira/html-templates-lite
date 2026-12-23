@@ -329,3 +329,48 @@ test( 'starters preserve the title, confirm replacement and never save automatic
 	assert.equal( fields['htl-preview-context'].value, 'archive' );
 	assert.equal( fields['htl-starter-status'].textContent, 'Applied' );
 } );
+
+test( 'rule priority updates conflicts and submitted indexes', () => {
+	const events = {};
+	function rule( type, category ) {
+		const fields = [ type, category, '20' ].map( ( value, index ) => ( {
+			value, name: 'htl_singular_rules[9][' + [ 'post_type', 'category', 'template_id' ][ index ] + ']',
+			selectedOptions: [ { dataset: { categories: '1' } } ]
+		} ) );
+		const nodes = {};
+		return {
+			querySelectorAll: () => fields,
+			querySelector: key => nodes[ key ] ||= { focus() {} }
+		};
+	}
+	const general = rule( 'post', '' );
+	const news = rule( 'post', 'news' );
+	const page = rule( 'page', '' );
+	const rows = [ general, news, page ];
+	const table = {
+		dataset: { covered: 'Covered by #%d', moved: 'Moved to %d' },
+		tBodies: [ { rows, insertBefore( row, ref ) {
+			rows.splice( rows.indexOf( row ), 1 );
+			rows.splice( ref ? rows.indexOf( ref ) : rows.length, 0, row );
+		} } ],
+		addEventListener( name, fn ) { events[ name ] = fn; }
+	};
+	const elements = { 'htl-rules-table': table, 'htl-rule-add': { addEventListener() {} }, 'htl-rule-row-template': {}, 'htl-rule-status': {} };
+	vm.runInNewContext( fs.readFileSync( require.resolve( '../assets/settings.js' ), 'utf8' ), {
+		document: { getElementById: id => elements[ id ] }
+	} );
+	const warning = news.querySelector( '.htl-rule-warning' );
+	assert.equal( warning.textContent, 'Covered by #1' );
+	assert.equal( page.querySelector( '.htl-rule-warning' ).hidden, true );
+	events.click( { target: { closest: key => key === 'tr' ? news : key === '.htl-rule-up' } } );
+	assert.equal( rows[ 0 ], news );
+	assert.equal( warning.hidden, true );
+	assert.equal( news.querySelectorAll()[ 0 ].name, 'htl_singular_rules[0][post_type]' );
+	const duplicate = rule( 'post', 'news' );
+	rows.push( duplicate );
+	events.change();
+	assert.equal( duplicate.querySelector( '.htl-rule-warning' ).textContent, 'Covered by #1' );
+	news.querySelectorAll()[ 1 ].value = '';
+	events.change();
+	assert.equal( general.querySelector( '.htl-rule-warning' ).textContent, 'Covered by #1' );
+} );

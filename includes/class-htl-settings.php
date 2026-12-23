@@ -88,6 +88,7 @@ class HTL_Settings {
 			return;
 		}
 
+		wp_enqueue_style( 'htl-admin', HTL_PLUGIN_URL . 'assets/admin.css', array(), HTL_VERSION );
 		wp_enqueue_script(
 			'htl-settings',
 			HTL_PLUGIN_URL . 'assets/settings.js',
@@ -241,20 +242,30 @@ class HTL_Settings {
 		$category    = isset( $rule['category'] ) ? $rule['category'] : '';
 		$template_id = isset( $rule['template_id'] ) ? (int) $rule['template_id'] : 0;
 
+		$categories = get_categories( array( 'hide_empty' => false ) );
 		ob_start();
 		?>
+		<td class="htl-rule-order">
+			<span class="htl-rule-handle dashicons dashicons-menu" draggable="true" title="<?php esc_attr_e( 'Drag to reorder', 'html-templates-lite' ); ?>"></span>
+			<strong class="htl-rule-number"></strong>
+			<button type="button" class="button htl-rule-up" aria-label="<?php esc_attr_e( 'Move rule up', 'html-templates-lite' ); ?>"><span class="dashicons dashicons-arrow-up-alt2"></span></button>
+			<button type="button" class="button htl-rule-down" aria-label="<?php esc_attr_e( 'Move rule down', 'html-templates-lite' ); ?>"><span class="dashicons dashicons-arrow-down-alt2"></span></button>
+		</td>
 		<td>
 			<select name="<?php echo esc_attr( self::RULES_KEY ); ?>[<?php echo esc_attr( $index ); ?>][post_type]">
 				<option value=""><?php esc_html_e( '— Choose —', 'html-templates-lite' ); ?></option>
 				<?php foreach ( $this->get_rule_post_types() as $rule_pt => $rule_pt_label ) : ?>
-					<option value="<?php echo esc_attr( $rule_pt ); ?>" <?php selected( $post_type, $rule_pt ); ?>><?php echo esc_html( $rule_pt_label ); ?></option>
+					<option value="<?php echo esc_attr( $rule_pt ); ?>" data-categories="<?php echo is_object_in_taxonomy( $rule_pt, 'category' ) ? '1' : '0'; ?>" <?php selected( $post_type, $rule_pt ); ?>><?php echo esc_html( $rule_pt_label ); ?></option>
 				<?php endforeach; ?>
 			</select>
 		</td>
 		<td>
 			<select name="<?php echo esc_attr( self::RULES_KEY ); ?>[<?php echo esc_attr( $index ); ?>][category]">
 				<option value=""><?php esc_html_e( '— All —', 'html-templates-lite' ); ?></option>
-				<?php foreach ( get_categories( array( 'hide_empty' => false ) ) as $rule_cat ) : ?>
+				<?php if ( '' !== $category && ! in_array( $category, wp_list_pluck( $categories, 'slug' ), true ) ) : ?>
+					<option value="<?php echo esc_attr( $category ); ?>" selected data-missing="1"><?php echo esc_html( $category ); ?></option>
+				<?php endif; ?>
+				<?php foreach ( $categories as $rule_cat ) : ?>
 					<option value="<?php echo esc_attr( $rule_cat->slug ); ?>" <?php selected( $category, $rule_cat->slug ); ?>><?php echo esc_html( $rule_cat->name ); ?></option>
 				<?php endforeach; ?>
 			</select>
@@ -266,6 +277,7 @@ class HTL_Settings {
 					<option value="<?php echo esc_attr( $rule_template->ID ); ?>" <?php selected( $template_id, $rule_template->ID ); ?>><?php echo esc_html( $rule_template->post_title ); ?></option>
 				<?php endforeach; ?>
 			</select>
+			<div class="htl-rule-warning" role="status" hidden></div>
 		</td>
 		<td>
 			<button type="button" class="button-link htl-rule-remove" aria-label="<?php esc_attr_e( 'Remove rule', 'html-templates-lite' ); ?>"><?php esc_html_e( 'Remove', 'html-templates-lite' ); ?></button>
@@ -340,9 +352,15 @@ class HTL_Settings {
 					<?php esc_html_e( 'Applies a template to all posts of the chosen type (or of one category) without editing page by page. The manual choice in each post\'s metabox wins over the rule; if no rule matches, the theme is used.', 'html-templates-lite' ); ?>
 				</p>
 
-				<table class="widefat striped" id="htl-rules-table" style="max-width:900px;">
+				<p><?php esc_html_e( 'The first matching rule wins. Drag or use the arrows to put specific categories first, then save changes.', 'html-templates-lite' ); ?></p>
+				<div class="htl-rules-scroll">
+				<table class="widefat striped" id="htl-rules-table"
+					data-covered="<?php /* translators: %d: Earlier rule number. */ esc_attr_e( 'Rule #%d already covers this selection.', 'html-templates-lite' ); ?>"
+					data-incompatible="<?php esc_attr_e( 'This category is unavailable for the selected content type.', 'html-templates-lite' ); ?>"
+					data-moved="<?php /* translators: %d: New rule position. */ esc_attr_e( 'Rule moved to position %d.', 'html-templates-lite' ); ?>">
 					<thead>
 						<tr>
+							<th><?php esc_html_e( 'Priority', 'html-templates-lite' ); ?></th>
 							<th><?php esc_html_e( 'Content type', 'html-templates-lite' ); ?></th>
 							<th><?php esc_html_e( 'Category (optional)', 'html-templates-lite' ); ?></th>
 							<th><?php esc_html_e( 'Template', 'html-templates-lite' ); ?></th>
@@ -355,6 +373,8 @@ class HTL_Settings {
 						<?php endforeach; ?>
 					</tbody>
 				</table>
+				</div>
+				<span class="screen-reader-text" id="htl-rule-status" aria-live="polite"></span>
 
 				<p>
 					<button type="button" class="button" id="htl-rule-add"><?php esc_html_e( 'Add rule', 'html-templates-lite' ); ?></button>

@@ -80,13 +80,9 @@ class HTL_Renderer {
 		if ( is_singular() ) {
 			$post_id = get_queried_object_id();
 
-			$template_id = (int) get_post_meta( $post_id, HTL_Metabox::META_TEMPLATE_ID, true );
+			$template_id = $this->resolve_singular_template( $post_id );
 
-			if ( ! $this->template_is_valid( $template_id ) ) {
-				$template_id = $this->resolve_rule_template( $post_id );
-			}
-
-			if ( ! $this->template_is_valid( $template_id ) ) {
+			if ( ! $template_id ) {
 				return $template; // Nada escolhido e nenhuma regra casa: tema normal cuida da página.
 			}
 
@@ -121,15 +117,24 @@ class HTL_Renderer {
 			&& 'publish' === get_post_status( $template_id );
 	}
 
-	/**
-	 * Casa o post atual com as regras globais salvas em HTL_Settings
-	 * (option htl_singular_rules). A primeira regra que casar vence —
-	 * a ordem das linhas na tela de Ajustes importa. Regra com categoria
-	 * vazia casa com qualquer post do tipo; se o tipo não usar a
-	 * taxonomia "category", a categoria da regra é ignorada.
-	 */
-	private function resolve_rule_template( $post_id ) {
-		$rules = get_option( 'htl_singular_rules', array() );
+	private function resolve_singular_template( $post_id ) {
+		$manual = (int) get_post_meta( $post_id, HTL_Metabox::META_TEMPLATE_ID, true );
+		if ( HTL_Metabox::USE_THEME === $manual ) {
+			return 0;
+		}
+		if ( $this->template_is_valid( $manual ) ) {
+			return $manual;
+		}
+
+		$automatic = self::resolve_rule_template( $post_id );
+		return $this->template_is_valid( $automatic ) ? $automatic : 0;
+	}
+
+	/** Return the first matching ID and its one-based position for the editor. */
+	public static function resolve_rule_template( $post_id, &$position = null ) {
+		$rules    = get_option( HTL_Settings::RULES_KEY, array() );
+		$position = 0;
+		$index    = 0;
 
 		if ( empty( $rules ) || ! is_array( $rules ) ) {
 			return 0;
@@ -138,6 +143,7 @@ class HTL_Renderer {
 		$post_type = get_post_type( $post_id );
 
 		foreach ( $rules as $rule ) {
+			++$index;
 			if ( empty( $rule['post_type'] ) || $rule['post_type'] !== $post_type ) {
 				continue;
 			}
@@ -148,6 +154,7 @@ class HTL_Renderer {
 				}
 			}
 
+			$position = $index;
 			return (int) $rule['template_id'];
 		}
 
