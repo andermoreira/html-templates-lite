@@ -1,4 +1,4 @@
-# Kit de teste manual — HTML Templates Lite 0.6.3
+# Kit de teste manual — HTML Templates Lite 0.7.0
 
 Um conjunto de 4 templates + assets reais para validar o plugin de ponta a ponta, cobrindo os recursos atuais: `{{include}}`, `{{assets_url}}` por template, `{{menu}}`, tags de post, `{{meta:chave}}`, `{{loop}}` com paginação, `{{pagination}}`, arquivos, busca, regras de exibição, comentários, revisões, preview, duplicação, e a UI do editor (tags clicáveis, pickers de include/menu, helper de loop).
 

@@ -163,8 +163,12 @@ class HTL_Metabox {
 				'html'                  => $html_settings,
 				'css'                   => $css_settings,
 				'postTypesWithCategory' => $post_types_with_category,
+				'previewId'             => $post->ID,
+				'previewNonce'          => wp_create_nonce( 'htl_live_preview_' . $post->ID ),
 				'customTags'            => has_filter( 'htl_template_tags' ),
 				'i18n'                  => array(
+					'previewBusy'    => __( 'Updating preview…', 'html-templates-lite' ),
+					'previewError'   => __( 'Preview unavailable. Check your connection and reopen the preview.', 'html-templates-lite' ),
 					'fullScreen'     => __( 'Full screen', 'html-templates-lite' ),
 					'exitScreen'     => __( 'Exit full screen', 'html-templates-lite' ),
 					'nestedLoop'     => __( 'Nested loops are not supported.', 'html-templates-lite' ),
@@ -253,7 +257,7 @@ class HTL_Metabox {
 				target="_blank"
 				rel="noopener noreferrer"
 			>
-				<?php esc_html_e( 'Preview template', 'html-templates-lite' ); ?>
+				<?php esc_html_e( 'Open saved version', 'html-templates-lite' ); ?>
 			</a>
 			<button type="submit" form="htl-copy-form" class="button"><?php esc_html_e( 'Save as copy', 'html-templates-lite' ); ?></button>
 			<?php
@@ -273,7 +277,7 @@ class HTL_Metabox {
 			?>
 			<br />
 			<span class="description">
-				<?php esc_html_e( 'The preview shows the last SAVED version — unsaved changes in the editor below do not appear in it.', 'html-templates-lite' ); ?>
+				<?php esc_html_e( 'These actions use the last saved version. Use Live preview to see unsaved edits.', 'html-templates-lite' ); ?>
 			</span>
 		</p>
 	<?php endif; ?>
@@ -306,23 +310,29 @@ class HTL_Metabox {
 				</div>
 				<span id="htl-dirty" role="status" hidden><?php esc_html_e( 'Unsaved changes', 'html-templates-lite' ); ?></span>
 				<div class="htl-actions">
+					<button type="button" class="button" id="htl-preview-toggle" aria-controls="htl-preview-panel" aria-expanded="false"><?php esc_html_e( 'Live preview', 'html-templates-lite' ); ?></button>
 					<button type="button" class="button" id="htl-expand" aria-pressed="false"><?php esc_html_e( 'Full screen', 'html-templates-lite' ); ?></button>
 					<button type="button" class="button button-primary" id="htl-save" aria-keyshortcuts="Control+s Meta+s"><?php esc_html_e( 'Save', 'html-templates-lite' ); ?></button>
 				</div>
 			</div>
-			<div id="htl-suggestions" role="group" aria-label="<?php esc_attr_e( 'Tag suggestions', 'html-templates-lite' ); ?>" hidden></div>
-			<div id="htl-panel-html" class="htl-editor htl-editor--html">
-				<label for="htl_template_html"><strong>HTML</strong></label>
-				<textarea id="htl_template_html" name="htl_template_html" rows="14"><?php echo esc_textarea( $html ); ?></textarea>
-			</div>
-			<div id="htl-panel-css" class="htl-editor htl-editor--css">
-				<label for="htl_template_css"><strong>CSS</strong></label>
-				<textarea id="htl_template_css" name="htl_template_css" rows="10"><?php echo esc_textarea( $css ); ?></textarea>
-			</div>
-			<div class="htl-statusbar">
-				<button type="button" class="button" id="htl-check-template"><?php esc_html_e( 'Check template', 'html-templates-lite' ); ?></button>
-				<span id="htl-template-report" role="status" aria-live="polite"></span>
-				<span class="htl-hint"><?php esc_html_e( 'Type {{ for tags', 'html-templates-lite' ); ?></span>
+			<div class="htl-panes">
+				<div class="htl-source">
+					<div id="htl-suggestions" role="group" aria-label="<?php esc_attr_e( 'Tag suggestions', 'html-templates-lite' ); ?>" hidden></div>
+					<div id="htl-panel-html" class="htl-editor htl-editor--html">
+						<label for="htl_template_html"><strong>HTML</strong></label>
+						<textarea id="htl_template_html" name="htl_template_html" rows="14"><?php echo esc_textarea( $html ); ?></textarea>
+					</div>
+					<div id="htl-panel-css" class="htl-editor htl-editor--css">
+						<label for="htl_template_css"><strong>CSS</strong></label>
+						<textarea id="htl_template_css" name="htl_template_css" rows="10"><?php echo esc_textarea( $css ); ?></textarea>
+					</div>
+					<div class="htl-statusbar">
+						<button type="button" class="button" id="htl-check-template"><?php esc_html_e( 'Check template', 'html-templates-lite' ); ?></button>
+						<span id="htl-template-report" role="status" aria-live="polite"></span>
+						<span class="htl-hint"><?php esc_html_e( 'Type {{ for tags', 'html-templates-lite' ); ?></span>
+					</div>
+				</div>
+				<?php $this->render_preview_panel(); ?>
 			</div>
 
 			<details class="htl-loop-helper">
@@ -376,6 +386,44 @@ class HTL_Metabox {
 
 			<p id="htl-insert-status" class="screen-reader-text" role="status" aria-live="polite" aria-atomic="true"></p>
 		</div>
+		<?php
+	}
+
+	/** Provide recent public content for the live preview. */
+	private function render_preview_panel() {
+		$items = get_posts(
+			array(
+				'post_type'      => $this->get_supported_post_types(),
+				'post_status'    => 'publish',
+				'posts_per_page' => 30,
+				'has_password'   => false,
+			)
+		);
+		?>
+		<section id="htl-preview-panel" hidden>
+			<div class="htl-preview-controls">
+				<select id="htl-preview-context" aria-label="<?php esc_attr_e( 'Preview content', 'html-templates-lite' ); ?>">
+					<option value="0"><?php esc_html_e( 'Current template', 'html-templates-lite' ); ?></option>
+					<?php foreach ( $items as $item ) : ?>
+						<?php if ( is_post_publicly_viewable( $item ) && current_user_can( 'read_post', $item->ID ) ) : ?>
+							<option value="<?php echo esc_attr( $item->ID ); ?>"><?php echo esc_html( get_the_title( $item ) . ' (#' . $item->ID . ')' ); ?></option>
+						<?php endif; ?>
+					<?php endforeach; ?>
+				</select>
+				<select id="htl-preview-device" aria-label="<?php esc_attr_e( 'Viewport width', 'html-templates-lite' ); ?>">
+					<option value="1280"><?php esc_html_e( 'Desktop · 1280 px', 'html-templates-lite' ); ?></option>
+					<option value="768"><?php esc_html_e( 'Tablet · 768 px', 'html-templates-lite' ); ?></option>
+					<option value="390"><?php esc_html_e( 'Mobile · 390 px', 'html-templates-lite' ); ?></option>
+				</select>
+			</div>
+			<div id="htl-preview-stage">
+				<iframe id="htl-preview-frame" title="<?php esc_attr_e( 'Live preview', 'html-templates-lite' ); ?>" sandbox="" referrerpolicy="no-referrer"></iframe>
+			</div>
+			<div class="htl-preview-note">
+				<span id="htl-preview-status" role="status"></span>
+				<?php esc_html_e( 'Unsaved preview. Scripts and form submissions are disabled.', 'html-templates-lite' ); ?>
+			</div>
+		</section>
 		<?php
 	}
 

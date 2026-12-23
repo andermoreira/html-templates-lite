@@ -57,6 +57,7 @@ class HTL_Renderer {
 		// Prioridade 99: garante que rodamos DEPOIS de outros plugins que
 		// também mexam em template_include, então nossa decisão é a
 		// última palavra quando há um template válido escolhido.
+		add_action( 'wp_ajax_htl_live_preview', array( $this, 'live_preview' ) );
 		add_filter( 'template_include', array( $this, 'maybe_override_template' ), 99 );
 	}
 
@@ -257,7 +258,44 @@ class HTL_Renderer {
 		exit;
 	}
 
-	private function render_page( $post_id, $template_id ) {
+	/** Render unsaved buffers without writing template metadata or revisions. */
+	public function live_preview() {
+		$template_id = isset( $_POST['template_id'] ) ? absint( $_POST['template_id'] ) : 0;
+		if ( ! check_ajax_referer( 'htl_live_preview_' . $template_id, 'nonce', false )
+			|| ! $template_id || HTL_Post_Type::SLUG !== get_post_type( $template_id )
+			|| 'trash' === get_post_status( $template_id )
+			|| ! current_user_can( 'edit_post', $template_id ) || ! current_user_can( 'unfiltered_html' ) ) {
+			wp_send_json_error( null, 403 );
+		}
+
+		$context_id = isset( $_POST['context_id'] ) ? absint( $_POST['context_id'] ) : 0;
+		if ( $context_id && ( ! is_post_publicly_viewable( $context_id ) || ! current_user_can( 'read_post', $context_id ) ) ) {
+			wp_send_json_error( null, 403 );
+		}
+		if ( ! isset( $_POST['html'], $_POST['css'] ) || ! is_string( $_POST['html'] ) || ! is_string( $_POST['css'] ) ) {
+			wp_send_json_error( null, 400 );
+		}
+
+		$html       = wp_unslash( $_POST['html'] ); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Requires unfiltered_html and returns JSON for an isolated frame.
+		$css        = wp_strip_all_tags( wp_unslash( $_POST['css'] ) );
+		$context_id = $context_id ? $context_id : $template_id;
+		nocache_headers();
+		ob_start();
+		try {
+			$this->with_post_context(
+				get_post( $context_id ),
+				function () use ( $context_id, $template_id, $html, $css ) {
+					$this->render_page( $context_id, $template_id, $html, $css );
+				}
+			);
+			$document = ob_get_contents();
+		} finally {
+			ob_end_clean();
+		}
+		wp_send_json_success( $document );
+	}
+
+	private function render_page( $post_id, $template_id, $html = null, $own_css = null ) {
 		// Só faz sentido checar senha quando existe UM post real sendo
 		// visitado — em home/arquivo/busca ($post_id === 0) não há post
 		// nenhum pra proteger aqui.
@@ -267,7 +305,7 @@ class HTL_Renderer {
 		}
 
 		$css_bucket = array();
-		$own_css    = get_post_meta( $template_id, HTL_Metabox::META_CSS, true );
+		$own_css    = $own_css ?? get_post_meta( $template_id, HTL_Metabox::META_CSS, true );
 
 		if ( ! empty( $own_css ) ) {
 			$css_bucket[] = $own_css;
@@ -279,7 +317,7 @@ class HTL_Renderer {
 		// include — é o que faz um header/footer reusável apontar pros
 		// SEUS arquivos, não pros do template pai.
 		$html = strtr(
-			get_post_meta( $template_id, HTL_Metabox::META_HTML, true ),
+			$html ?? get_post_meta( $template_id, HTL_Metabox::META_HTML, true ),
 			array( '{{assets_url}}' => $this->assets_url( $template_id ) )
 		);
 

@@ -300,6 +300,103 @@
 		} );
 	}
 
+	function initPreview( root, htmlCM, cssCM, refresh ) {
+		var toggle = document.getElementById( 'htl-preview-toggle' );
+		if ( ! toggle ) {
+			return null;
+		}
+		var panel = document.getElementById( 'htl-preview-panel' );
+		var context = document.getElementById( 'htl-preview-context' );
+		var device = document.getElementById( 'htl-preview-device' );
+		var stage = document.getElementById( 'htl-preview-stage' );
+		var frame = document.getElementById( 'htl-preview-frame' );
+		var status = document.getElementById( 'htl-preview-status' );
+		var settings = window.htlEditorSettings;
+		var request;
+		var timer;
+
+		// Scale the whole viewport so media queries see the chosen CSS width.
+		function resize() {
+			if ( panel.hidden || ! stage.clientWidth ) {
+				return;
+			}
+			var width = Number( device.value );
+			var scale = Math.min( 1, stage.clientWidth / width );
+			frame.style.width = width + 'px';
+			frame.style.height = Math.ceil( stage.clientHeight / scale ) + 'px';
+			frame.style.transform = 'translateX(-50%) scale(' + scale + ')';
+		}
+
+		function cancel() {
+			clearTimeout( timer );
+			if ( request ) {
+				request.abort();
+				request = null;
+			}
+		}
+
+		async function render() {
+			cancel();
+			var current = new AbortController();
+			request = current;
+			status.textContent = i18nString( 'previewBusy' );
+			try {
+				var response = await fetch( window.ajaxurl, {
+					method: 'POST',
+					signal: current.signal,
+					body: new URLSearchParams( {
+						action: 'htl_live_preview',
+						nonce: settings.previewNonce,
+						template_id: settings.previewId,
+						context_id: context.value,
+						html: htmlCM ? htmlCM.getValue() : fieldValue( 'htl_template_html' ),
+						css: cssCM ? cssCM.getValue() : fieldValue( 'htl_template_css' )
+					} )
+				} );
+				var result = await response.json();
+				if ( ! response.ok || ! result.success || typeof result.data !== 'string' ) {
+					throw new Error( 'Preview unavailable' );
+				}
+				if ( request === current ) {
+					frame.srcdoc = result.data;
+					status.textContent = '';
+				}
+			} catch ( error ) {
+				if ( request === current ) {
+					status.textContent = i18nString( 'previewError' );
+				}
+			} finally {
+				if ( request === current ) {
+					request = null;
+				}
+			}
+		}
+
+		toggle.addEventListener( 'click', function () {
+			panel.hidden = ! panel.hidden;
+			root.classList.toggle( 'htl-previewing', ! panel.hidden );
+			toggle.setAttribute( 'aria-expanded', ! panel.hidden );
+			refresh();
+			if ( panel.hidden ) {
+				cancel();
+				frame.srcdoc = '';
+			} else {
+				resize();
+				render();
+			}
+		} );
+		device.addEventListener( 'change', resize );
+		context.addEventListener( 'change', render );
+		new ResizeObserver( resize ).observe( stage );
+
+		return function () {
+			if ( ! panel.hidden ) {
+				cancel();
+				timer = setTimeout( render, 550 );
+			}
+		};
+	}
+
 	function initWorkspace() {
 		var root = document.getElementById( 'htl-workspace' );
 		if ( ! root ) {
@@ -401,7 +498,11 @@
 			suggestions.hidden = ! matches.length;
 		}
 
+		var updatePreview = initPreview( root, htmlCM, cssCM, refresh );
 		function changed() {
+			if ( updatePreview ) {
+				updatePreview();
+			}
 			dirty.hidden = original[0] === ( htmlCM ? htmlCM.getValue() : html.value ) &&
 				original[1] === ( cssCM ? cssCM.getValue() : css.value );
 			document.getElementById( 'htl-template-report' ).textContent = '';

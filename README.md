@@ -4,7 +4,7 @@
 
 ![WordPress](https://img.shields.io/badge/WordPress-6.4%2B-21759B?style=flat-square&logo=wordpress)
 ![PHP](https://img.shields.io/badge/PHP-7.4%2B-777BB4?style=flat-square&logo=php&logoColor=white)
-![Versão](https://img.shields.io/badge/vers%C3%A3o-0.6.3-blue?style=flat-square)
+![Versão](https://img.shields.io/badge/vers%C3%A3o-0.7.0-blue?style=flat-square)
 ![Licença](https://img.shields.io/badge/licen%C3%A7a-GPL--2.0%2B-green?style=flat-square)
 
 ## O que é
@@ -24,7 +24,7 @@ O resto do site continua normal, com o tema de sempre. Se um template for exclu�
 - **Regras de exibição** — aplique um template a todos os posts de um tipo (ou de uma categoria) na tela de Ajustes; a metabox de cada post vence quando tem escolha manual.
 - **Shortcodes processados** — plugins de formulário (Contact Form 7, Gravity Forms) entram colando o shortcode no template.
 - **Home e arquivos** — tela de Ajustes para escolher template de home, categoria, tag, autor, data, busca e 404.
-- **Pré-visualizar** e **Salvar como cópia** na tela de edição.
+- **Prévia ao vivo**, **Abrir versão salva** e **Salvar como cópia** na tela de edição.
 - **Editor de código** com destaque de sintaxe (CodeMirror nativo do core). Tags clicáveis inserem no HTML, na posição do cursor; `{{include}}` e `{{menu}}` têm seletor; o formulário **Inserir lista de posts** monta o bloco `{{loop}}`.
 - **Revisões nativas** — histórico de versões do HTML/CSS pela tela padrão de revisões (WP 6.4+).
 - **Posts com senha continuam protegidos** — inclusive dentro de `{{loop}}`.
@@ -51,7 +51,11 @@ Use as abas **HTML** e **CSS** para alternar entre os códigos. **Tela cheia** a
 | `Esc` | Dispensa as sugestões ou sai da tela cheia. |
 | `←` / `→` | Alterna entre HTML e CSS quando a aba está em foco. |
 
-A pré-visualização e a cópia usam a última versão salva. Abaixo do código ficam dois painéis recolhíveis.
+Ative **Prévia ao vivo** para ver o HTML e o CSS atuais sem salvar. Selecione o próprio template ou um dos 30 conteúdos publicados mais recentes dos tipos compatíveis, sem senha. Escolha **Computador** (1280 px), **Tablet** (768 px) ou **Celular** (390 px). A prévia fica ao lado do código em telas largas e abaixo dele quando falta espaço.
+
+Enquanto a prévia estiver aberta, uma pausa de 550 ms na digitação envia os campos ao WordPress para renderizar tags, inclusões e shortcodes. A prévia usa o contexto de um post individual. O quadro bloqueia scripts e envio de formulários. Para verificar interações e o resultado no site, salve e use **Abrir versão salva**. **Salvar como cópia** também usa a última versão salva.
+
+Abaixo do código ficam dois painéis recolhíveis.
 
 - **Inserir lista de posts** — escolhe tipo, categoria (some se o tipo não tiver essa taxonomia), quantidade, ordenação (data mais recente/antiga, título A–Z/Z–A, aleatório) e paginação. O botão insere o bloco `{{loop}}` na posição do cursor; com paginação marcada, insere também `{{pagination}}`.
 - **Tags do template** — clique numa tag para inseri-la no cursor. As tags estão agrupadas por contexto (site, post, campo, arquivo). `{{include}}` lista os outros templates publicados; `{{menu}}` lista os locais de menu do tema. Em `{{meta:chave}}`, o editor seleciona `chave` para você só digitar o nome do campo.

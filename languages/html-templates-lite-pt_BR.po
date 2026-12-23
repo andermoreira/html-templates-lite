@@ -4,7 +4,7 @@
 #
 msgid ""
 msgstr ""
-"Project-Id-Version: HTML Templates Lite 0.6.3\n"
+"Project-Id-Version: HTML Templates Lite 0.7.0\n"
 "Report-Msgid-Bugs-To: https://github.com/andermoreira/html-templates-lite/issues\n"
 "POT-Creation-Date: 2026-09-05 00:00-0300\n"
 "MIME-Version: 1.0\n"
@@ -108,16 +108,16 @@ msgid "Leaving it as \"None\" applies the global rules from HTML Templates → S
 msgstr "Deixando em \"Nenhum\", valem as regras globais de Templates HTML → Ajustes, se houver."
 
 #: includes/class-htl-metabox.php
-msgid "Preview template"
-msgstr "Pré-visualizar template"
+msgid "Open saved version"
+msgstr "Abrir versão salva"
 
 #: includes/class-htl-metabox.php
 msgid "Save as copy"
 msgstr "Salvar como cópia"
 
 #: includes/class-htl-metabox.php
-msgid "The preview shows the last SAVED version — unsaved changes in the editor below do not appear in it."
-msgstr "A pré-visualização mostra a última versão SALVA — mudanças ainda não salvas no editor abaixo não aparecem nela."
+msgid "These actions use the last saved version. Use Live preview to see unsaved edits."
+msgstr "Essas ações usam a última versão salva. Use a Prévia ao vivo para ver alterações ainda não salvas."
 
 #: includes/class-htl-metabox.php
 msgid "Asset folder for this template (upload css/js/fonts via FTP and reference them with %1$s in the HTML): %2$s"
@@ -559,3 +559,33 @@ msgstr "Sugestões de tags"
 
 msgid "Type {{ for tags"
 msgstr "Digite {{ para ver as tags"
+
+msgid "Live preview"
+msgstr "Prévia ao vivo"
+
+msgid "Updating preview…"
+msgstr "Atualizando prévia…"
+
+msgid "Preview unavailable. Check your connection and reopen the preview."
+msgstr "Prévia indisponível. Verifique a conexão e reabra a prévia."
+
+msgid "Preview content"
+msgstr "Conteúdo da prévia"
+
+msgid "Current template"
+msgstr "Template atual"
+
+msgid "Viewport width"
+msgstr "Largura da prévia"
+
+msgid "Desktop · 1280 px"
+msgstr "Computador · 1280 px"
+
+msgid "Tablet · 768 px"
+msgstr "Tablet · 768 px"
+
+msgid "Mobile · 390 px"
+msgstr "Celular · 390 px"
+
+msgid "Unsaved preview. Scripts and form submissions are disabled."
+msgstr "Prévia sem salvar. Scripts e envio de formulários estão desativados."

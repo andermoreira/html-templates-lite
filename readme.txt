@@ -4,7 +4,7 @@ Tags: template, html, css, no-theme, lightweight
 Requires at least: 6.4
 Tested up to: 6.8
 Requires PHP: 7.4
-Stable tag: 0.6.3
+Stable tag: 0.7.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -30,7 +30,7 @@ A maioria dos construtores visuais (Elementor, Divi, Bricks, Oxygen) resolve "fu
 * Tags extras: `{{post_date}}`, `{{post_author}}`, `{{post_categories}}`, `{{post_tags}}`, `{{meta:chave}}` (campos personalizados/ACF — saída sempre escapada; `{{meta_url:chave}}` pra URLs), `{{comment_form}}` e `{{comments_list}}`.
 * Regras de exibição em Ajustes: aplique um template a todos os posts de um tipo (ou de uma categoria) de uma vez — a escolha manual na metabox de cada post continua vencendo.
 * O HTML do template processa shortcodes — plugins de formulário (Contact Form 7, Gravity Forms) entram colando o shortcode direto no template.
-* Botão "Pré-visualizar template" na tela de edição — mostra como o template fica sem precisar salvar numa página de verdade primeiro.
+* Prévia ao vivo de HTML e CSS com conteúdo real e larguras de computador, tablet e celular.
 * Botão "Salvar como cópia" — duplica um template existente pra partir dele em vez de começar do zero.
 * Só usuários com a capability `unfiltered_html` (administradores, por padrão) veem a tela de criação/edição de templates — quem não tem essa permissão nem vê "Templates HTML" no menu.
 * Editor de código com destaque de sintaxe (reaproveita o CodeMirror que já vem no core do WordPress). Na mesma tela, **Tags do template** insere placeholders no cursor (agrupadas por contexto: site, post, campo, arquivo). `{{include}}` e `{{menu}}` têm seletor — outros templates publicados e locais de menu do tema — em vez de você lembrar slug ou location.
@@ -84,7 +84,7 @@ Sim — esse é o ponto principal da v0.2.0. O HTML/CSS mora no template (custom
 As páginas que o usavam voltam automaticamente a usar o tema normal, em vez de quebrar ou mostrar uma página vazia.
 
 = Dá pra ver como o template fica sem publicar numa página? =
-Sim — na tela de edição do template, o botão "Pré-visualizar template" abre uma aba nova mostrando o resultado. Ele usa a última versão SALVA; mudanças ainda não salvas no editor não aparecem até você salvar.
+Sim. Ative a Prévia ao vivo para testar alterações sem salvar. Escolha um dos 30 conteúdos recentes publicados sem senha. Scripts e envio de formulários ficam desativados no quadro. Para testar interações, use Abrir versão salva em uma nova aba.
 
 = Dá pra duplicar um template existente? =
 Sim, o botão "Salvar como cópia" cria um novo template (como rascunho) com o mesmo HTML/CSS do original.
@@ -136,15 +136,13 @@ Em Templates HTML → Ajustes, seção "Posts e páginas por regra": escolha o t
 
 == Changelog ==
 
-= Não lançado =
-
+= 0.7.0 =
+* Prévia ao vivo com seleção de conteúdo e larguras de 1280, 768 e 390 px.
 * O editor ganhou abas HTML e CSS, tela cheia, indicador de alterações e sugestões ao digitar `{{`. Use Ctrl + S ou ⌘ + S para salvar.
 * O botão Salvar como cópia usa um formulário separado do formulário de edição.
-
 * O editor verifica tags, inclusões e loops antes de salvar, quando solicitado.
 * Loops paginados sem `count` seguem o tamanho da consulta principal até 50 posts. Arquivos por data respeitam ano, mês e dia.
 * O plugin evita calcular tags de post sem uso e restaura o post original quando filtros e shortcodes lançam exceções.
-
 * `{{loop}}`: o atributo `orderby` agora é validado contra uma whitelist (date, title, rand, menu_order, modified, comment_count, ID) — valor não reconhecido cai em `date`, em vez de repassar string arbitrária ao WP_Query.
 * Tela Ferramentas → Templates HTML Lite: aviso quando a lista atinge o teto de itens exibidos, em vez de omitir os demais em silêncio.
 * Segurança: shortcodes agora rodam só sobre o HTML do template (e dos `{{include}}`), antes de expandir tags e loops. Antes, `do_shortcode()` rodava na página final e executava `[shortcode]` vindo de comentários de visitantes, títulos, excertos e campos de posts. Dentro de `{{loop}}`, os shortcodes rodam por item, com o post da iteração. Tags `{{...}}` em atributos de shortcode não são mais resolvidas, e `{{` na saída de um shortcode é neutralizado.

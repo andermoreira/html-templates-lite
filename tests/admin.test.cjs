@@ -63,7 +63,7 @@ test( 'template diagnostics report structural errors and leave the source untouc
 	assert.equal( report.textContent, 'OK' );
 } );
 
-function workspace( published = false ) {
+function workspace( published = false, preview = null ) {
 	function element( value = '' ) {
 		const handlers = {};
 		return {
@@ -88,6 +88,17 @@ function workspace( published = false ) {
 		'post', 'save-post', 'publish', 'original_post_status' ] ) {
 		els[ id ] = element();
 	}
+	if ( preview ) {
+		for ( const name of [ 'toggle', 'panel', 'context', 'device', 'frame', 'stage', 'status' ] ) {
+			els['htl-preview-' + name] = element();
+		}
+		els['htl-preview-panel'].hidden = true;
+		els['htl-preview-context'].value = '22';
+		els['htl-preview-device'].value = '1280';
+		els['htl-preview-stage'].clientWidth = 640;
+		els['htl-preview-stage'].clientHeight = 480;
+		els['htl-preview-frame'].style = {};
+	}
 	els.original_post_status.value = published ? 'publish' : 'draft';
 	const doc = Object.assign( element(), {
 		body: element(),
@@ -96,7 +107,10 @@ function workspace( published = false ) {
 		createElement: () => element()
 	} );
 	vm.runInNewContext( fs.readFileSync( require.resolve( '../assets/admin.js' ), 'utf8' ), {
-		document: doc, Event, window: { htlEditorSettings: { i18n: { unsaved: 'Modified' } } }
+		document: doc, Event, URLSearchParams, AbortController, fetch: preview,
+		ResizeObserver: class { observe() {} },
+		setTimeout, clearTimeout,
+		window: { ajaxurl: '/ajax', htlEditorSettings: { previewId: 12, previewNonce: 'test', i18n: { unsaved: 'Modified' } } }
 	} );
 	return els;
 }
@@ -178,4 +192,36 @@ test( 'an open suggestion does not intercept Enter on the save button', () => {
 		key: 'Enter', target: ui['htl-save'], preventDefault() { assert.fail( 'Intercepted Save' ); }, stopPropagation() {}
 	} );
 	assert.equal( field.value, '{{' );
+} );
+
+test( 'live preview uses unsaved values, resizes locally and ignores stale responses', async () => {
+	const pending = [];
+	const ui = workspace( false, ( url, options ) => new Promise( resolve => {
+		pending.push( { options, respond: data => resolve( { ok: true, json: async () => ( { success: true, data } ) } ) } );
+	} ) );
+	const tick = () => new Promise( resolve => setImmediate( resolve ) );
+	const panel = ui['htl-preview-panel'];
+	const frame = ui['htl-preview-frame'];
+	ui.htl_template_html.value = 'Unsaved';
+	ui.htl_template_css.value = 'main {}';
+	assert.equal( pending.length, 0 );
+	ui['htl-preview-toggle'].click();
+	assert.equal( panel.hidden, false );
+	assert.equal( pending[0].options.body.get( 'html' ), 'Unsaved' );
+	assert.equal( pending[0].options.body.get( 'css' ), 'main {}' );
+	assert.equal( pending[0].options.body.get( 'context_id' ), '22' );
+	ui['htl-preview-device'].value = '390';
+	ui['htl-preview-device'].fire( 'change' );
+	assert.equal( frame.style.width, '390px' );
+	assert.equal( pending.length, 1 );
+	ui['htl-preview-context'].value = '33';
+	ui['htl-preview-context'].fire( 'change' );
+	assert.equal( pending[0].options.signal.aborted, true );
+	pending[1].respond( 'Current' );
+	await tick();
+	pending[0].respond( 'Stale' );
+	await tick();
+	assert.equal( frame.srcdoc, 'Current' );
+	ui['htl-preview-toggle'].click();
+	assert.equal( panel.hidden, true );
 } );

@@ -2,7 +2,7 @@
 /**
  * Plugin Name:       HTML Templates Lite — Test Kit Loader
  * Description:       One-shot seeder for the manual test kit. Development only — delete after testing. Do not ship in the plugin zip.
- * Version:           0.6.3
+ * Version:           0.7.0
  * Requires at least: 6.4
  * Requires PHP:      7.4
  * Author:            Anderson Moreira Alves
