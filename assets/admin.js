@@ -648,6 +648,7 @@
 		var htmlCM = htmlEditorInstance && htmlEditorInstance.codemirror;
 		var cssCM = cssEditorInstance && cssEditorInstance.codemirror;
 		var format = 'html-templates-lite/1';
+		var latestImport = 0;
 
 		function currentTemplate() {
 			return {
@@ -724,6 +725,7 @@
 		} );
 
 		input.addEventListener( 'change', async function () {
+			var request = ++latestImport;
 			var file = input.files[0];
 			if ( ! file ) {
 				return;
@@ -732,9 +734,15 @@
 			status.textContent = '';
 			var data;
 			try {
-				data = JSON.parse( await file.text() );
+				var source = await file.text();
+				if ( request !== latestImport ) {
+					return;
+				}
+				data = JSON.parse( source );
 			} catch ( error ) {
-				status.textContent = i18nString( 'invalidFile' );
+				if ( request === latestImport ) {
+					status.textContent = i18nString( 'invalidFile' );
+				}
 				return;
 			}
 			if ( ! data || data.format !== format || typeof data.title !== 'string' ||

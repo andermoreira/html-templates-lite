@@ -258,9 +258,12 @@ $actions = apply_filters( 'post_row_actions', array(), get_post( $template_id ) 
 if ( empty( $actions['htl_copy'] ) || false === strpos( $actions['htl_copy'], 'form="htl-copy-' . $template_id . '"' ) ) {
 	WP_CLI::error( 'Missing independent copy action.' );
 }
+if ( empty( $actions['htl_export'] ) || false === strpos( $actions['htl_export'], 'action=htl_export_template' ) ) {
+	WP_CLI::error( 'Missing JSON download link.' );
+}
 wp_set_current_user( $author_id );
 $actions = apply_filters( 'post_row_actions', array(), get_post( $template_id ) );
-if ( isset( $actions['htl_copy'] ) || '' !== trim( $render_usage( $template_id ) ) ) {
+if ( isset( $actions['htl_export'] ) || isset( $actions['htl_copy'] ) || '' !== trim( $render_usage( $template_id ) ) ) {
 	WP_CLI::error( 'Template actions or usage visible without permission.' );
 }
 wp_set_current_user( $admin_id );
@@ -318,6 +321,40 @@ add_filter(
 		};
 	}
 );
+$request_export  = static function ( $id, $nonce ) {
+	$_REQUEST = array(
+		'template_id' => $id,
+		'_wpnonce'    => $nonce,
+	);
+	ob_start();
+	try {
+		do_action( 'admin_post_htl_export_template' );
+	} catch ( RuntimeException $error ) {
+		if ( 'End of preview response' !== $error->getMessage() ) {
+			throw $error;
+		}
+	}
+	return json_decode( ob_get_clean(), true );
+};
+$expected_export = array(
+	'format' => 'html-templates-lite/1',
+	'title'  => get_post( $template_id )->post_title,
+	'html'   => $markup,
+	'css'    => $style,
+);
+if ( $expected_export !== $request_export( $template_id, wp_create_nonce( 'htl_export_' . $template_id ) ) ) {
+	WP_CLI::error( 'Saved template export does not match the editor format.' );
+}
+if ( $request_export( $template_id, 'invalid' ) || $request_export( $item_id, wp_create_nonce( 'htl_export_' . $item_id ) ) ) {
+	WP_CLI::error( 'Export accepted an invalid nonce or post type.' );
+}
+wp_set_current_user( $author_id );
+if ( $request_export( $template_id, wp_create_nonce( 'htl_export_' . $template_id ) ) ) {
+	WP_CLI::error( 'Author could export a restricted template.' );
+}
+wp_set_current_user( $admin_id );
+WP_CLI::success( 'JSON export, permissions and format verified.' );
+
 $request_preview = static function ( $nonce, $context, $source = null ) use ( $template_id ) {
 	$_POST    = array(
 		'template_id' => $template_id,

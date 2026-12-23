@@ -64,9 +64,11 @@ Use **Categorias de templates** para organizar cabeçalhos, rodapés e páginas 
 
 ### Importar e exportar JSON
 
-Abra **Importar e exportar JSON** no editor. **Exportar JSON** baixa o título, o HTML e o CSS atuais, inclusive alterações não salvas. O arquivo não inclui categorias, regras, imagens ou outros templates. Transfira esses recursos separadamente e confira os slugs das inclusões.
+Em **Templates HTML → Todos os templates**, clique em **Exportar JSON** na linha do template para baixar a última versão salva. A ação está disponível para quem pode editar o template.
 
-Para importar sem substituir um template, abra **Adicionar novo** e escolha um JSON confiável. A leitura ocorre no navegador e fecha a prévia ao vivo. Revise o código e os shortcodes antes de reabrir a prévia ou salvar. A importação não publica o template.
+Para incluir mudanças em andamento, abra **Importar e exportar JSON** no editor. **Exportar JSON** baixa o título, o HTML e o CSS atuais, inclusive alterações não salvas. O arquivo não inclui categorias, regras, imagens ou outros templates. Transfira esses recursos separadamente e confira os slugs das inclusões.
+
+Para importar sem substituir um template, abra **Adicionar novo** e escolha um JSON confiável. A leitura ocorre no navegador e fecha a prévia ao vivo. Se escolher outro arquivo durante a leitura, só a última escolha será considerada. Revise o código e os shortcodes antes de reabrir a prévia ou salvar. A importação não publica o template.
 
 ### Editor do template
 

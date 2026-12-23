@@ -255,6 +255,14 @@ test( 'JSON import validates the format and never saves or replaces existing wor
 	await load( { ...data, format: 'other' } );
 	assert.equal( fields.htl_template_html.value, '' );
 	assert.equal( fields['htl-transfer-status'].textContent, 'Invalid' );
+	let finish;
+	fields['htl-import'].files = [ { text: () => new Promise( resolve => { finish = resolve; } ) } ];
+	const pending = listeners.import();
+	await load( { format: 'invalid' } );
+	finish( JSON.stringify( data ) );
+	await pending;
+	assert.equal( fields.htl_template_html.value, '' );
+	assert.equal( fields['htl-transfer-status'].textContent, 'Invalid' );
 	await load( data );
 	assert.equal( fields.htl_template_html.value, data.html );
 	assert.equal( fields.htl_template_css.value, data.css );

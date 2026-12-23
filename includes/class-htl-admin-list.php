@@ -17,6 +17,7 @@ class HTL_Admin_List {
 		add_filter( 'manage_htl_template_posts_columns', array( $this, 'columns' ) );
 		add_action( 'manage_htl_template_posts_custom_column', array( $this, 'render_usage' ), 10, 2 );
 		add_filter( 'post_row_actions', array( $this, 'row_actions' ), 10, 2 );
+		add_action( 'admin_post_htl_export_template', array( $this, 'export_template' ) );
 		add_action( 'post_submitbox_misc_actions', array( $this, 'editor_usage' ) );
 		add_action( 'admin_enqueue_scripts', array( $this, 'enqueue_list' ) );
 		add_action( 'admin_menu', array( $this, 'register_page' ) );
@@ -45,7 +46,20 @@ class HTL_Admin_List {
 
 	public function row_actions( $actions, $post ) {
 		if ( HTL_Post_Type::SLUG === $post->post_type && 'trash' !== $post->post_status && current_user_can( 'edit_post', $post->ID ) ) {
-			$form_id = 'htl-copy-' . $post->ID;
+			$url                   = add_query_arg(
+				array(
+					'action'      => 'htl_export_template',
+					'template_id' => $post->ID,
+					'_wpnonce'    => wp_create_nonce( 'htl_export_' . $post->ID ),
+				),
+				admin_url( 'admin-post.php' )
+			);
+			$actions['htl_export'] = sprintf(
+				'<a href="%s">%s</a>',
+				esc_url( $url ),
+				esc_html__( 'Export JSON', 'html-templates-lite' )
+			);
+			$form_id               = 'htl-copy-' . $post->ID;
 			HTL_Metabox::register_copy_form( $post->ID, $form_id );
 			$actions['htl_copy'] = sprintf(
 				'<button type="submit" class="button-link" form="%s">%s</button>',
@@ -54,6 +68,33 @@ class HTL_Admin_List {
 			);
 		}
 		return $actions;
+	}
+
+	/** Download only the fields supported by the editor's JSON importer. */
+	public function export_template() {
+		$id    = isset( $_REQUEST['template_id'] ) ? absint( $_REQUEST['template_id'] ) : 0;
+		$nonce = isset( $_REQUEST['_wpnonce'] ) ? sanitize_text_field( wp_unslash( $_REQUEST['_wpnonce'] ) ) : '';
+		if ( ! $id || ! wp_verify_nonce( $nonce, 'htl_export_' . $id ) || ! current_user_can( 'edit_post', $id ) ) {
+			wp_die( esc_html__( 'Invalid template.', 'html-templates-lite' ), '', 403 );
+		}
+
+		$post = get_post( $id );
+		if ( ! $post || HTL_Post_Type::SLUG !== $post->post_type || 'trash' === $post->post_status ) {
+			wp_die( esc_html__( 'Invalid template.', 'html-templates-lite' ), '', 404 );
+		}
+
+		nocache_headers();
+		if ( ! headers_sent() ) {
+			header( 'Content-Disposition: attachment; filename="htl-template-' . $id . '.json"' );
+		}
+		wp_send_json(
+			array(
+				'format' => 'html-templates-lite/1',
+				'title'  => $post->post_title,
+				'html'   => get_post_meta( $id, HTL_Metabox::META_HTML, true ),
+				'css'    => get_post_meta( $id, HTL_Metabox::META_CSS, true ),
+			)
+		);
 	}
 
 	/** Limit each query to a batch while retaining counts across all batches. */

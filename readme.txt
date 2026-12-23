@@ -144,7 +144,7 @@ No editor do post, “Automático” mostra a regra aplicável aos dados salvos 
 * Oito modelos iniciais editáveis, prévia de arquivo genérico e tag `{{home_url}}` para links à página inicial.
 * A coluna Usado por mostra vínculos manuais, inclusões, arquivos e regras. O painel pede confirmação ao enviar templates referenciados para a lixeira.
 * Categorias exclusivas de templates e cópia rápida em rascunho pela listagem.
-* Importação e exportação de título, HTML e CSS em JSON pelo editor.
+* Importação e exportação de título, HTML e CSS em JSON pelo editor. A lista de templates permite baixar a versão salva diretamente.
 
 = 0.7.0 =
 * Prévia ao vivo com seleção de conteúdo e larguras de 1280, 768 e 390 px.
