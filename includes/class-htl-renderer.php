@@ -42,6 +42,11 @@ class HTL_Renderer {
 	 *  contra loop infinito (A inclui B, B inclui A, e por aí vai). */
 	const MAX_INCLUDE_DEPTH = 5;
 
+	public static function include_slugs( $html ) {
+		preg_match_all( self::INCLUDE_PATTERN, $html, $matches );
+		return array_unique( array_map( 'strtolower', $matches[1] ) );
+	}
+
 	/** Teto de posts por {{loop}} — protege contra alguém pedir uma
 	 *  quantidade absurda e travar o servidor numa consulta gigante. */
 	const MAX_LOOP_POSTS  = 50;

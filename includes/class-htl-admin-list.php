@@ -99,7 +99,7 @@ class HTL_Admin_List {
 	}
 
 	/** Limit each query to a batch while retaining counts across all batches. */
-	private function sources( $types, $filters ) {
+	public static function sources( $types, $filters = array() ) {
 		$page = 1;
 		do {
 			$items = get_posts(
@@ -159,32 +159,44 @@ class HTL_Admin_List {
 			),
 		);
 		$types  = apply_filters( 'htl_supported_post_types', array( 'post', 'page' ) );
-		foreach ( $this->sources( $types, $manual ) as $item ) {
+		foreach ( self::sources( $types, $manual ) as $item ) {
 			$target = (int) get_post_meta( $item->ID, HTL_Metabox::META_TEMPLATE_ID, true );
 			$this->references[ $target ]['manual'][ $item->ID ] = $item->ID;
 		}
 		if ( $slugs ) {
-			foreach ( $this->sources( HTL_Post_Type::SLUG, $includes ) as $item ) {
-				preg_match_all( HTL_Renderer::INCLUDE_PATTERN, get_post_meta( $item->ID, HTL_Metabox::META_HTML, true ), $matches );
-				foreach ( $matches[1] as $slug ) {
-					$target = $slugs[ strtolower( $slug ) ] ?? 0;
+			foreach ( self::sources( HTL_Post_Type::SLUG, $includes ) as $item ) {
+				$html = get_post_meta( $item->ID, HTL_Metabox::META_HTML, true );
+				foreach ( HTL_Renderer::include_slugs( $html ) as $slug ) {
+					$target = $slugs[ $slug ] ?? 0;
 					if ( $target && $target !== $item->ID ) {
 						$this->references[ $target ]['includes'][ $item->ID ] = $item->ID;
 					}
 				}
 			}
 		}
-		$labels = HTL_Settings::get_conditions();
-		foreach ( (array) get_option( HTL_Settings::OPTION_KEY, array() ) as $condition => $target ) {
-			if ( isset( $labels[ $condition ], $this->references[ $target ] ) ) {
-				$this->references[ $target ]['archives'][] = $labels[ $condition ];
+		foreach ( self::settings_references() as list( $target, $group, $label ) ) {
+			if ( isset( $this->references[ $target ] ) ) {
+				$this->references[ $target ][ $group ][] = $label;
 			}
 		}
+	}
+
+	public static function settings_references() {
+		$labels = HTL_Settings::get_conditions();
+		foreach ( (array) get_option( HTL_Settings::OPTION_KEY, array() ) as $condition => $target ) {
+			if ( isset( $labels[ $condition ] ) && (int) $target > 0 ) {
+				yield array( (int) $target, 'archives', $labels[ $condition ] );
+			}
+		}
+		$position = 0;
 		foreach ( (array) get_option( HTL_Settings::RULES_KEY, array() ) as $rule ) {
-			if ( isset( $rule['template_id'], $rule['post_type'], $this->references[ $rule['template_id'] ] ) ) {
+			++$position;
+			if ( isset( $rule['template_id'], $rule['post_type'] ) && (int) $rule['template_id'] > 0 ) {
 				$type  = get_post_type_object( $rule['post_type'] );
 				$label = $type ? $type->labels->name : $rule['post_type'];
-				$this->references[ $rule['template_id'] ]['rules'][] = $label . ( empty( $rule['category'] ) ? '' : ' · ' . $rule['category'] );
+				/* translators: %d: Rule number. */
+				$prefix = sprintf( __( 'Rule #%d', 'html-templates-lite' ), $position );
+				yield array( (int) $rule['template_id'], 'rules', $prefix . ' · ' . $label . ( empty( $rule['category'] ) ? '' : ' · ' . $rule['category'] ) );
 			}
 		}
 	}
@@ -239,6 +251,14 @@ class HTL_Admin_List {
 	}
 
 	public function register_page() {
+		add_submenu_page(
+			'edit.php?post_type=' . HTL_Post_Type::SLUG,
+			__( 'Template diagnostics', 'html-templates-lite' ),
+			__( 'Diagnostics', 'html-templates-lite' ),
+			'edit_htl_templates',
+			'htl-diagnostics',
+			array( HTL_Diagnostics::class, 'render' )
+		);
 		add_management_page(
 			__( 'Templates HTML Lite', 'html-templates-lite' ),
 			__( 'Templates HTML Lite', 'html-templates-lite' ),

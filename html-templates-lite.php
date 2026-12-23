@@ -43,6 +43,7 @@ require_once HTL_PLUGIN_DIR . 'includes/class-htl-metabox.php';
 require_once HTL_PLUGIN_DIR . 'includes/class-htl-renderer.php';
 require_once HTL_PLUGIN_DIR . 'includes/class-htl-admin-list.php';
 require_once HTL_PLUGIN_DIR . 'includes/class-htl-bundle.php';
+require_once HTL_PLUGIN_DIR . 'includes/class-htl-diagnostics.php';
 require_once HTL_PLUGIN_DIR . 'includes/class-htl-settings.php';
 
 /**

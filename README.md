@@ -62,6 +62,17 @@ A lista mostra referências salvas, inclusive as de templates sem publicação. 
 
 Use **Categorias de templates** para organizar cabeçalhos, rodapés e páginas sem misturá-los às categorias dos posts. Clique em uma categoria na listagem para filtrar. **Salvar como cópia** cria um rascunho com o HTML, o CSS e as categorias originais. Os vínculos continuam apontando para o original.
 
+### Diagnóstico de templates
+
+Abra **Templates HTML → Diagnóstico** para conferir os vínculos salvos que sua conta pode acessar. O painel consulta os dados a cada abertura. Depois de corrigir o conteúdo e salvar, recarregue o diagnóstico.
+
+- **Inclusões quebradas** mostra cada slug ausente ou sem publicação uma vez por template de origem. Confira o slug em `{{include:slug}}` e a publicação da parte incluída.
+- **Dependências circulares** mostra caminhos como `pagina → cabecalho → pagina`. Remova uma das inclusões do ciclo. Vários templates podem compartilhar uma parte sem criar um ciclo.
+- **Vínculos com templates indisponíveis** identifica posts, páginas, regras e condições de arquivo que apontam para um template ausente ou sem publicação. Use o link da origem para rever a escolha.
+- **Nenhuma referência encontrada** lista templates sem vínculos diretos, regras, arquivos ou inclusões por outro template. Verifique usos externos e conteúdos sem acesso antes de decidir se pode excluir algo.
+
+A análise inclui rascunhos, pendentes, agendados, privados e publicados. A lixeira fica fora da lista de origens. O painel não modifica o conteúdo.
+
 ### Histórico de revisões
 
 No editor, abra **Histórico de revisões** e escolha uma versão por número, data e hora. A comparação leva em conta as alterações ainda não salvas. O sinal `-` indica as linhas que sairão do editor e `+` indica as que entrarão. Os números em `@@ -3 +5 @@` indicam onde o trecho começa no editor e na revisão.

@@ -814,3 +814,55 @@ msgstr "Escolha uma revisão"
 #: includes/class-htl-metabox.php
 msgid "Restore in editor"
 msgstr "Restaurar no editor"
+
+#: includes/class-htl-admin-list.php
+msgid "Rule #%d"
+msgstr "Regra nº %d"
+
+#: includes/class-htl-admin-list.php
+msgid "Template diagnostics"
+msgstr "Diagnóstico de templates"
+
+#: includes/class-htl-admin-list.php
+msgid "Diagnostics"
+msgstr "Diagnóstico"
+
+#: includes/class-htl-diagnostics.php
+msgid "Not published"
+msgstr "Sem publicação"
+
+#: includes/class-htl-diagnostics.php
+msgid "Missing or inaccessible"
+msgstr "Ausente ou sem acesso"
+
+#: includes/class-htl-diagnostics.php
+msgid "Broken includes"
+msgstr "Inclusões quebradas"
+
+#: includes/class-htl-diagnostics.php
+msgid "Circular dependencies"
+msgstr "Dependências circulares"
+
+#: includes/class-htl-diagnostics.php
+msgid "Unavailable template assignments"
+msgstr "Vínculos com templates indisponíveis"
+
+#: includes/class-htl-diagnostics.php
+msgid "Templates checked: %d. Reload after saving your corrections."
+msgstr "Templates verificados: %d. Recarregue a página depois de salvar as correções."
+
+#: includes/class-htl-diagnostics.php
+msgid "Only saved references you can access are checked. Verify external uses before deleting a template."
+msgstr "A análise considera apenas referências salvas que sua conta pode acessar. Confira usos externos antes de excluir um template."
+
+#: includes/class-htl-diagnostics.php
+msgid "Source"
+msgstr "Origem"
+
+#: includes/class-htl-diagnostics.php
+msgid "Details"
+msgstr "Detalhes"
+
+#: includes/class-htl-diagnostics.php
+msgid "No entries in this group."
+msgstr "Nenhum item neste grupo."

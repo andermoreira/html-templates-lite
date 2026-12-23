@@ -24,11 +24,6 @@ class HTL_Bundle {
 		return new WP_Error( 'htl_invalid_bundle', __( 'Invalid or incomplete bundle. Check the format, template slugs and included templates.', 'html-templates-lite' ) );
 	}
 
-	private function dependencies( $html ) {
-		preg_match_all( HTL_Renderer::INCLUDE_PATTERN, $html, $matches );
-		return array_unique( array_map( 'strtolower', $matches[1] ) );
-	}
-
 	private function too_large() {
 		return new WP_Error( 'htl_bundle_limit', __( 'Choose a smaller bundle. The limit is 100 templates and 2 MiB per file.', 'html-templates-lite' ) );
 	}
@@ -65,7 +60,7 @@ class HTL_Bundle {
 				return $this->invalid();
 			}
 			$items[ $slug ] = $item;
-			foreach ( $this->dependencies( $item['html'] ) as $dependency ) {
+			foreach ( HTL_Renderer::include_slugs( $item['html'] ) as $dependency ) {
 				$child = get_page_by_path( $dependency, OBJECT, HTL_Post_Type::SLUG );
 				if ( ! $child || HTL_Post_Type::SLUG !== $child->post_type || 'publish' !== $child->post_status ) {
 					return $this->invalid();
@@ -174,7 +169,7 @@ class HTL_Bundle {
 			$items[ $item->slug ] = $item;
 		}
 		foreach ( $items as $item ) {
-			if ( array_diff( $this->dependencies( $item->html ), array_keys( $items ) ) ) {
+			if ( array_diff( HTL_Renderer::include_slugs( $item->html ), array_keys( $items ) ) ) {
 				return $this->invalid();
 			}
 		}

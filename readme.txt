@@ -131,6 +131,9 @@ No editor do post, “Automático” mostra a regra aplicável aos dados salvos 
 = Como transferir templates com cabeçalhos e rodapés? =
 Em Todos os templates, selecione os templates e use a ação em massa "Exportar JSON com dependências". No destino, abra "Importar pacote de templates" e importe o pacote confiável como rascunhos. Revise o código e publique as dependências primeiro. Cada pacote aceita até 100 templates e 2 MiB. Mídia, categorias, regras e vínculos ficam de fora.
 
+= Como encontrar inclusões quebradas ou templates sem uso? =
+Abra Templates HTML → Diagnóstico. Confira inclusões quebradas, ciclos, vínculos indisponíveis e templates sem referências encontradas. Use os links para editar as origens e recarregue o painel depois de salvar. A análise considera apenas referências salvas que sua conta pode acessar. Confira usos externos antes de excluir um template.
+
 == Limitações conhecidas ==
 
 * `{{loop}}` aninhado (um loop dentro de outro) não é suportado — o bloco interno é tratado como texto e o resultado sai quebrado. Use um loop por template, ou componha trechos com `{{include}}`.
@@ -143,6 +146,7 @@ Em Todos os templates, selecione os templates e use a ação em massa "Exportar 
 == Changelog ==
 
 = Não lançado =
+* Painel de diagnóstico com inclusões quebradas, ciclos, vínculos indisponíveis e templates sem referências encontradas.
 * Histórico de revisões no editor com comparação de HTML e CSS e restauração antes de salvar.
 * Transferência em lote por JSON com dependências, novos rascunhos e ajuste das inclusões quando um slug já existe.
 * Prioridade das regras por arraste ou setas, avisos de conflito e opção de ignorar regras por post.

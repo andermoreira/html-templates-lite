@@ -520,3 +520,91 @@ if ( ! is_wp_error( $transfer->build( array( $root ) ) ) || ! is_wp_error( $tran
 	WP_CLI::error( 'Incomplete or non-template export allowed.' );
 }
 WP_CLI::success( 'Bundle validation, dependencies, draft import and collisions verified.' );
+
+if ( ! is_callable( array( 'HTL_Diagnostics', 'render' ) ) ) {
+	WP_CLI::error( 'Missing template diagnostics panel.' );
+}
+$diagnose = static function () {
+	ob_start();
+	HTL_Diagnostics::render();
+	return ob_get_clean();
+};
+wp_set_current_user( $author_id );
+if ( '' !== $diagnose() ) {
+	WP_CLI::error( 'Diagnostics visible without template permissions.' );
+}
+wp_set_current_user( $admin_id );
+$draft_slug = get_post_field( 'post_name', $leaf );
+update_post_meta( $root, HTL_Metabox::META_HTML, '{{include:MISSING-PART}}{{include:missing-part}}{{include:' . $draft_slug . '}}{{include:bundle-root}}' );
+update_post_meta( $template_id, HTL_Metabox::META_HTML, '{{include:' . $parent_slug . '}}' );
+$orphan_id = wp_insert_post(
+	array(
+		'post_title'  => 'No incoming links',
+		'post_type'   => HTL_Post_Type::SLUG,
+		'post_status' => 'publish',
+	)
+);
+update_post_meta( $item_id, HTL_Metabox::META_TEMPLATE_ID, $leaf );
+update_option( HTL_Settings::OPTION_KEY, array( 'home' => 987654321 ) );
+update_option(
+	HTL_Settings::RULES_KEY,
+	array(
+		array(
+			'post_type'   => 'post',
+			'category'    => '',
+			'template_id' => $leaf,
+		),
+	)
+);
+$panel        = $diagnose();
+$section      = static function ( $name ) use ( $panel ) {
+	$parts = explode( 'id="htl-diagnostics-' . $name . '"', $panel );
+	return explode( '</details>', $parts[1] ?? '' )[0];
+};
+$broken_links = $section( 'includes' );
+if ( 1 !== substr_count( $broken_links, 'missing-part' ) || false === strpos( $broken_links, $draft_slug )
+	|| false === strpos( $broken_links, 'post=' . $root ) ) {
+	WP_CLI::error( 'Missing, repeated or unpublished includes not diagnosed correctly.' );
+}
+$cycles = $section( 'cycles' );
+foreach ( array( 'bundle-root → bundle-root', $slug, $parent_slug ) as $fragment ) {
+	if ( false === strpos( $cycles, $fragment ) ) {
+		WP_CLI::error( 'Missing direct or indirect inclusion cycle.' );
+	}
+}
+$unavailable = $section( 'unavailable' );
+foreach ( array( '987654321', 'Homepage', 'Integration item', 'Rule #1', 'htl-archive-settings' ) as $fragment ) {
+	if ( false === strpos( $unavailable, $fragment ) ) {
+		WP_CLI::error( 'Missing unavailable assignment: ' . $fragment );
+	}
+}
+$unused = $section( 'unused' );
+if ( false === strpos( $unused, 'post=' . $orphan_id ) || false !== strpos( $unused, 'post=' . $leaf . '&' )
+	|| false !== strpos( $unused, 'post=' . $template_id . '&' ) ) {
+	WP_CLI::error( 'Unused template classification failed.' );
+}
+update_post_meta( $root, HTL_Metabox::META_HTML, '{{include:' . $slug . '}}' );
+update_post_meta( $template_id, HTL_Metabox::META_HTML, wp_slash( $markup ) );
+update_post_meta( $item_id, HTL_Metabox::META_TEMPLATE_ID, HTL_Metabox::USE_THEME );
+update_option( HTL_Settings::OPTION_KEY, array( 'home' => $orphan_id ) );
+update_option( HTL_Settings::RULES_KEY, array() );
+$refreshed = $diagnose();
+if ( false !== strpos( $refreshed, ' → ' ) || false !== strpos( $refreshed, 'missing-part' ) || false !== strpos( $refreshed, '987654321' )
+	|| false !== strpos( $refreshed, 'post=' . $orphan_id . '&' ) || false !== strpos( $refreshed, 'Integration item' )
+	|| ! $matches_template() ) {
+	WP_CLI::error( 'Diagnostics stale or theme exception reported as missing.' );
+}
+for ( $batch_index = 0; $batch_index < 101; ++$batch_index ) {
+	$batch_id = wp_insert_post(
+		array(
+			'post_title'  => 'Batch ' . $batch_index,
+			'post_type'   => HTL_Post_Type::SLUG,
+			'post_status' => 'draft',
+		)
+	);
+}
+update_post_meta( $batch_id, HTL_Metabox::META_HTML, '{{include:last-batch-part}}' );
+if ( false === strpos( $diagnose(), 'last-batch-part' ) ) {
+	WP_CLI::error( 'Diagnostics skipped later batches.' );
+}
+WP_CLI::success( 'Diagnostic groups, cycles, permissions, batching and refresh verified.' );
