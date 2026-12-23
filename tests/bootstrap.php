@@ -10,35 +10,145 @@ $GLOBALS['htl_test_post_statuses'] = array();
 $GLOBALS['htl_test_conditions']    = array();
 $GLOBALS['htl_test_taxonomies']    = array();
 
+require_once __DIR__ . '/class-wp-post.php';
+
+require_once __DIR__ . '/class-wp-query.php';
+
 function add_action() {}
 function add_filter() {}
 function apply_filters( $hook, $value ) {
+	if ( 'htl_loop_query_args' === $hook && isset( $GLOBALS['htl_test_loop_types'] ) ) {
+		$value['post_type'] = $GLOBALS['htl_test_loop_types'];
+	}
 	if ( 'the_content' === $hook ) {
 		$GLOBALS['htl_test_content_post'] = $GLOBALS['post'];
 	}
 	return $value;
 }
-class WP_Post {
-	public $ID;
-	public function __construct( $id ) { $this->ID = $id; }
+function get_post( $id ) {
+	return $GLOBALS['htl_test_posts'][ $id ] ?? null;
 }
-function get_post( $id ) { return $GLOBALS['htl_test_posts'][ $id ] ?? null; }
 function setup_postdata( $post ) {}
-function post_password_required( $post_id ) { return false; }
-function get_post_field( $field, $id ) { return ''; }
-function get_the_title( $id ) { return ''; }
-function get_the_excerpt( $id ) { return ''; }
-function get_the_date( $format, $id ) { return ''; }
-function get_the_author_meta( $field, $id ) { return ''; }
-function get_the_category_list( $separator, $parents, $id ) { return ''; }
-function get_the_tag_list( $before, $separator, $after, $id ) { return ''; }
-function get_the_post_thumbnail_url( $id, $size ) { return ''; }
-function get_permalink( $id ) { return ''; }
-function comments_open( $id ) { return false; }
-function post_type_supports( $type, $feature ) { return false; }
-function get_comments( $args ) { return array(); }
-function get_bloginfo( $field ) { return ''; }
-function wp_date( $format ) { return ''; }
+function post_password_required( $post_id ) {
+	return ! empty( $GLOBALS['htl_test_locked'][ $post_id ] );
+}
+function get_post_field( $field, $id ) {
+	return '';
+}
+function get_the_title( $id ) {
+	return '';
+}
+function get_the_excerpt( $id ) {
+	return '';
+}
+function get_the_date( $format, $id ) {
+	return '';
+}
+function get_the_author_meta( $field, $id ) {
+	return '';
+}
+function get_the_category_list( $separator, $parents, $id ) {
+	return '';
+}
+function get_the_tag_list( $before, $separator, $after, $id ) {
+	return '';
+}
+function get_the_post_thumbnail_url( $id, $size ) {
+	return '';
+}
+function get_permalink( $id ) {
+	return '';
+}
+function comments_open( $id ) {
+	return false;
+}
+function post_type_supports( $type, $feature ) {
+	return 'post' === $type && 'comments' === $feature;
+}
+function get_comments( $args ) {
+	return array( 'Comment' );
+}
+function wp_list_comments( $args, $comments ) {
+	echo esc_html( implode( '', $comments ) );
+}
+function get_the_password_form( $id ) {
+	return 'Password form';
+}
+function check_admin_referer( $action ) {}
+function wp_insert_post( $post, $wp_error ) {
+	return 13;
+}
+function is_wp_error( $value ) {
+	return false;
+}
+function get_edit_post_link( $id, $context ) {
+	return 'edit';
+}
+function wp_safe_redirect( $location ) {
+	throw new UnexpectedValueException( esc_html( $location ) );
+}
+function remove_filter() {}
+function do_shortcode( $html ) {
+	return $html;
+}
+function has_nav_menu( $location ) {
+	return 'primary' === $location;
+}
+function wp_nav_menu( $args ) {
+	return '<ul><li>{{post_title}}</li></ul>';
+}
+function shortcode_parse_atts( $text ) {
+	return 'location="primary"' === $text ? array( 'location' => 'primary' ) : array();
+}
+function wp_parse_args( $args, $defaults ) {
+	return array_merge( $defaults, $args );
+}
+function get_search_query( $escape = true ) {
+	return $escape ? 'A &amp; B' : 'A & B';
+}
+function sanitize_text_field( $text ) {
+	return trim( $text );
+}
+function esc_html( $text ) {
+	return htmlspecialchars( $text, ENT_QUOTES, 'UTF-8' );
+}
+function is_protected_meta( $key, $type ) {
+	return '_' === $key[0];
+}
+function get_post_meta( $id, $key, $single ) {
+	return $GLOBALS['htl_test_meta'][ $id ][ $key ] ?? '';
+}
+function update_post_meta( $id, $key, $value ) {
+	$GLOBALS['htl_test_meta'][ $id ][ $key ] = wp_unslash( $value );
+}
+function wp_slash( $text ) {
+	return addslashes( $text );
+}
+function current_user_can( $cap ) {
+	return true;
+}
+// The fixtures only use plain CSS. Reject unexpected markup in this stub.
+function wp_strip_all_tags( $text ) {
+	if ( false !== strpos( $text, '<' ) ) {
+		throw new LogicException( 'Expected plain CSS.' );
+	}
+	return trim( $text );
+}
+function language_attributes() {}
+function bloginfo( $field ) {}
+function wp_get_document_title() {
+	return '';
+}
+function wp_head() {}
+function body_class( $classes ) {}
+function wp_body_open() {}
+function wp_footer() {}
+function get_bloginfo( $field ) {
+	return '';
+}
+function wp_date( $format ) {
+	return '';
+}
 function __( $text, $domain = null ) {
 	return $text;
 }
@@ -64,7 +174,7 @@ function sanitize_title( $value ) {
 	return sanitize_key( $value );
 }
 function wp_unslash( $value ) {
-	return $value;
+	return stripslashes( $value );
 }
 function is_object_in_taxonomy( $post_type, $taxonomy ) {
 	return $GLOBALS['htl_test_taxonomies'][ $post_type . ':' . $taxonomy ] ?? false;

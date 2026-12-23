@@ -17,18 +17,9 @@
  *   2. resolve_includes()  — compõe {{include:slug}} (outros templates).
  *   3. resolve_menus()     — expande {{menu location="..."}} com o menu
  *                            nativo do WordPress.
- *   4. resolve_meta_outside_loops() — {{meta:}}/{{meta_url:}} resolvidos
- *                            SOMENTE no HTML autoriado do template e fora
- *                            de corpos de {{loop}} (cada corpo ganha
- *                            resolução própria por post, dentro do loop).
- *                            O output gerado nunca é re-escaneado: texto
- *                            de post contendo o literal {{meta:x}} não
- *                            resolve nada — é o que impede injeção de
- *                            segunda ordem via conteúdo de baixo
- *                            privilégio (que o core não passa por kses).
- *   5. build_tags()        — tags da página (contexto de UM post, ou
- *                            "sem post" de arquivo/home/busca/404),
- *                            aplicadas só fora dos corpos de {{loop}}.
+ *   4. build_tags()        — build the page or archive tag map.
+ *   5. replace_tags()      — replace page tags and metadata in one pass
+ *                            outside loops. Each item gets its own map.
  *   6. resolve_loops()     — expande {{loop ...}}...{{/loop}} em listas
  *                            de posts/categorias reais do WordPress,
  *                            já filtrando automaticamente pela
@@ -305,32 +296,14 @@ class HTL_Renderer {
 
 		$html = $this->resolve_menus( $html );
 
-		// Resolução de meta SOMENTE sobre HTML autoriado, fora de corpos
-		// de {{loop}} — cada corpo resolve a própria meta por post dentro
-		// de resolve_loops(). O output de expansão, que embute conteúdo de
-		// posts de autores comuns (dado que o core não passa por kses no
-		// save), nunca volta pelo parser de meta: um post contendo o
-		// literal "{{meta:evil}}" não injeta resolução na passada externa
-		// (stored XSS de segunda ordem).
-		$html = $this->resolve_meta_outside_loops( $html, $post_id );
-
-		// Tags da página resolvidas ANTES da expansão e só fora dos corpos
-		// de {{loop}}: o output de um loop (conteúdo e comentários de
-		// outros posts) nunca volta pelo strtr da página — senão um item
-		// contendo o literal "{{post_content}}" imprimia o conteúdo da
-		// página visitada. Cada corpo recebe as tags da página por baixo
-		// das do item (ver resolve_loops()), numa passada só.
-		// Uma passada só sobre as partes autoriadas: trechos fora de loop
-		// recebem as tags da página, blocos {{loop}} são expandidos. Nada
-		// do que uma parte gera é lido pela outra — nem o conteúdo da
-		// página vira {{loop}}, nem o output do loop recebe tags da página.
+		// Split authored loops before inserting any post or metadata values.
 		$page_tags = $this->build_tags( $post_id );
 		$parts     = $this->split_loops( $html );
 
 		foreach ( $parts as $index => $part ) {
 			$parts[ $index ] = ( 1 === $index % 2 )
 				? $this->resolve_loops( $part, $page_tags )
-				: strtr( $part, $page_tags );
+				: $this->replace_tags( $part, $page_tags, $post_id );
 		}
 
 		$html = implode( '', $parts );
@@ -387,6 +360,11 @@ class HTL_Renderer {
 		);
 	}
 
+	/** Keep shortcode and menu output literal during subsequent template parsing. */
+	private static function neutralize_tags( $output ) {
+		return is_string( $output ) ? str_replace( '{{', '&#123;&#123;', $output ) : $output;
+	}
+
 	/**
 	 * Roda shortcodes numa string autoriada. $context_post, quando
 	 * informado, vira o global $post durante a chamada (shortcodes de
@@ -407,7 +385,7 @@ class HTL_Renderer {
 		}
 
 		$neutralize = static function ( $output ) {
-			return is_string( $output ) ? str_replace( '{{', '&#123;&#123;', $output ) : $output;
+			return self::neutralize_tags( $output );
 		};
 		add_filter( 'do_shortcode_tag', $neutralize, PHP_INT_MAX );
 		$html = do_shortcode( $html );
@@ -510,7 +488,7 @@ class HTL_Renderer {
 					)
 				);
 
-				return is_string( $menu ) ? $menu : '';
+				return is_string( $menu ) ? self::neutralize_tags( $menu ) : '';
 			},
 			$html
 		);
@@ -573,7 +551,7 @@ class HTL_Renderer {
 					$atts['author'] = get_queried_object_id();
 				}
 				if ( '' === $atts['s'] && is_search() ) {
-					$atts['s'] = get_search_query();
+					$atts['s'] = get_search_query( false );
 				}
 
 				// orderby só é aceito se estiver na whitelist — caso
@@ -644,7 +622,7 @@ class HTL_Renderer {
 				// Templates não podem ser listados em loop — exporia os
 				// títulos de outros templates em páginas públicas. Checado
 				// DEPOIS do filtro acima, pra nenhum caminho furar a regra.
-				if ( ! empty( $query_args['post_type'] ) && 'htl_template' === $query_args['post_type'] ) {
+				if ( ! empty( $query_args['post_type'] ) && in_array( HTL_Post_Type::SLUG, (array) $query_args['post_type'], true ) ) {
 					return __( '<!-- htl: templates cannot be listed in a {{loop}} -->', 'html-templates-lite' );
 				}
 
@@ -652,16 +630,9 @@ class HTL_Renderer {
 				$output = '';
 
 				foreach ( $query->posts as $looped_post ) {
-					// Meta resolvida no TEMPLATE INTERNO (autoriado) contra
-					// o post da iteração — o output da expansão, que embute
-					// conteúdo de posts de autores comuns, nunca passa de
-					// novo pelo parser de meta (injeção de segunda ordem).
-					$inner = $this->run_shortcodes( $inner_template, $looped_post );
-					$inner = $this->resolve_meta_tags( $inner, $looped_post->ID );
-					// Uma passada só sobre o corpo autoriado: tags do item
-					// vencem; as da página ({{archive_title}}, etc.) cobrem
-					// o resto.
-					$output .= strtr( $inner, array_merge( $page_tags, $this->build_tags( $looped_post->ID ) ) );
+					$inner   = $this->run_shortcodes( $inner_template, $looped_post );
+					$tags    = array_merge( $page_tags, $this->build_tags( $looped_post->ID ) );
+					$output .= $this->replace_tags( $inner, $tags, $looped_post->ID );
 				}
 
 				if ( '' === $output ) {
@@ -713,59 +684,17 @@ class HTL_Renderer {
 	}
 
 	/**
-	 * Resolve {{meta:chave}}/{{meta_url:chave}} numa string AUTORIADA
-	 * (template raiz ou corpo interno de um {{loop}}) contra $post_id.
-	 *
-	 * A saída é SEMPRE escapada: o valor do campo é dado do autor do
-	 * post — que normalmente NÃO tem unfiltered_html, e o core não passa
-	 * post meta por kses no save (diferente de título/conteúdo/excerto).
-	 *
-	 *   - {{meta:chave}}     → esc_html (texto e atributos);
-	 *   - {{meta_url:chave}} → esc_url (href/src; neutraliza javascript:).
-	 *
-	 * Não existe variante "crua" de propósito — seria reabrir a rota de
-	 * XSS. Casos especiais: filtro htl_template_tags.
+	 * Collect metadata placeholders from the template itself. A single
+	 * strtr pass keeps braces in every replacement literal.
 	 */
-	private function resolve_meta_tags( $html, $post_id ) {
-		if ( ! $post_id ) {
-			return $html;
+	private function replace_tags( $html, array $tags, $post_id ) {
+		if ( $post_id && preg_match_all( '/\{\{(meta(?:_url)?):([a-zA-Z0-9_-]+)\}\}/i', $html, $matches, PREG_SET_ORDER ) ) {
+			foreach ( $matches as $match ) {
+				$tags[ $match[0] ] = $this->resolve_meta_tag( strtolower( $match[1] ), $match[2], $post_id );
+			}
 		}
 
-		return preg_replace_callback(
-			'/\{\{(meta(?:_url)?):([a-zA-Z0-9_-]+)\}\}/',
-			function ( $matches ) use ( $post_id ) {
-				return $this->resolve_meta_tag( $matches[1], $matches[2], $post_id );
-			},
-			$html
-		);
-	}
-
-	/**
-	 * Passada de meta do template raiz: resolve as tags da região
-	 * autoriada, PULANDO corpos de {{loop}} — a iteração resolve a meta
-	 * dela própria, contra o post da iteração (resolve_loops), e o output
-	 * da expansão não volta pelo parser. Sem esse pulo, um post cujo
-	 * conteúdo contivesse o literal "{{meta:evil}}" imprimia o meta do
-	 * post visitado, cru, pra todo visitante.
-	 */
-	private function resolve_meta_outside_loops( $html, $post_id ) {
-		if ( ! $post_id ) {
-			return $html;
-		}
-
-		return preg_replace_callback(
-			'/\{\{loop\b.*?\{\{\/loop\}\}|\{\{(meta(?:_url)?):([a-zA-Z0-9_-]+)\}\}/is',
-			function ( $matches ) use ( $post_id ) {
-				// Alternância: grupo 2 só existe quando o match é tag de
-				// meta; um bloco {{loop}} inteiro volta intocado.
-				if ( ! isset( $matches[2] ) ) {
-					return $matches[0];
-				}
-
-				return $this->resolve_meta_tag( $matches[1], $matches[2], $post_id );
-			},
-			$html
-		);
+		return strtr( $html, $tags );
 	}
 
 	/**
@@ -907,7 +836,8 @@ class HTL_Renderer {
 		// the_content() no loop do core. O contexto singular já é filtrado
 		// antes (render_page()), mas dentro de um {{loop}} cada post
 		// precisa da checagem própria — get_post_field() ignora a senha.
-		$post_content = post_password_required( $post_id )
+		$locked       = post_password_required( $post_id );
+		$post_content = $locked
 			? get_the_password_form( $post_id )
 			: apply_filters( 'the_content', get_post_field( 'post_content', $post_id ) );
 
@@ -923,8 +853,8 @@ class HTL_Renderer {
 				'{{post_tags}}'       => get_the_tag_list( '', ', ', '', $post_id ),
 				'{{featured_image}}'  => (string) get_the_post_thumbnail_url( $post_id, 'full' ),
 				'{{permalink}}'       => get_permalink( $post_id ),
-				'{{comment_form}}'    => $this->render_comment_form( $post_id ),
-				'{{comments_list}}'   => $this->render_comments_list( $post_id ),
+				'{{comment_form}}'    => $locked ? '' : $this->render_comment_form( $post_id ),
+				'{{comments_list}}'   => $locked ? '' : $this->render_comments_list( $post_id ),
 				'{{site_title}}'      => get_bloginfo( 'name' ),
 				'{{site_tagline}}'    => get_bloginfo( 'description' ),
 				'{{current_year}}'    => wp_date( 'Y' ),

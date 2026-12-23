@@ -2,6 +2,11 @@
 # (usar com: wp dist-archive . html-templates-lite.zip --format=zip)
 .git
 .github
+.gitignore
+.phpunit.result.cache
+phpcs.xml
+phpunit.xml.dist
+tests
 composer.json
 composer.lock
 vendor

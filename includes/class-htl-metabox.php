@@ -581,7 +581,8 @@ class HTL_Metabox {
 				? $raw_html
 				: wp_kses_post( $raw_html );
 
-			update_post_meta( $post_id, self::META_HTML, $sanitized_html );
+			// WordPress unslashes metadata on write. Preserve literal backslashes.
+			update_post_meta( $post_id, self::META_HTML, wp_slash( $sanitized_html ) );
 		}
 
 		if ( isset( $_POST['htl_template_css'] ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Missing -- save() verifies the nonce before dispatching.
@@ -595,7 +596,7 @@ class HTL_Metabox {
 			// Customizador. wp_strip_all_tags() preserva quebras de linha.
 			$safe_css = wp_strip_all_tags( $raw_css );
 
-			update_post_meta( $post_id, self::META_CSS, $safe_css );
+			update_post_meta( $post_id, self::META_CSS, wp_slash( $safe_css ) );
 		}
 
 		// Garante que a pasta de assets do template existe (o usuário envia
@@ -668,8 +669,8 @@ class HTL_Metabox {
 		// comprovou ter permissão de editá-lo (checagem acima), então
 		// não precisa passar de novo pela sanitização condicional de
 		// save_template_content(); é o mesmo conteúdo, só num post novo.
-		update_post_meta( $new_id, self::META_HTML, get_post_meta( $template_id, self::META_HTML, true ) );
-		update_post_meta( $new_id, self::META_CSS, get_post_meta( $template_id, self::META_CSS, true ) );
+		update_post_meta( $new_id, self::META_HTML, wp_slash( get_post_meta( $template_id, self::META_HTML, true ) ) );
+		update_post_meta( $new_id, self::META_CSS, wp_slash( get_post_meta( $template_id, self::META_CSS, true ) ) );
 
 		wp_safe_redirect( get_edit_post_link( $new_id, 'raw' ) );
 		exit;
